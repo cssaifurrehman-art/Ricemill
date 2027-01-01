@@ -1,10 +1,10 @@
 # GrainFlow Rice Mill
 
-GrainFlow is a local rice-mill operations and accounts app. It includes paddy inward/weighbridge entries, moisture and impurity deductions, variety-wise paddy stock, milling recovery and by-product yields, rice/by-product dispatch invoices, party ledgers, payment entries, operating expenses, dashboards, printable gate passes/invoices, and JSON/CSV exports.
+GrainFlow is a rice-mill operations and accounts app. It includes paddy inward/weighbridge entries, moisture and impurity deductions, variety-wise paddy stock, milling recovery and by-product yields, rice/by-product dispatch invoices, party ledgers, payment entries, operating expenses, dashboards, printable gate passes/invoices, and JSON/CSV exports.
 
-## Run with the SQLite backend
+## Run locally with SQLite
 
-Node.js 26 or newer is required; the backend uses Node's built-in SQLite module and needs no package install.
+Node.js 26.x is required; the local backend uses Node's built-in SQLite module.
 
 From this folder, run:
 
@@ -14,16 +14,17 @@ node server.mjs
 
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000). The server creates `grainflow.sqlite3` in this folder and persists the app's complete state there. Set `PORT` or `GRAINFLOW_DB_PATH` before starting if you want a different port or database location.
 
-## Deploy on Render
+## Deploy on Vercel with Neon
 
-The root `render.yaml` defines a single Node web service with a 1 GB persistent disk for a **fresh** SQLite database. The Blueprint uses a paid disk-backed plan; Render's free service filesystem is temporary and must not be used for this database.
+Vercel runs the web API as serverless functions, so the deployed app uses a fresh Neon PostgreSQL database. The local SQLite database is not uploaded or migrated.
 
-1. Keep `grainflow.sqlite3` out of source control; the root `.gitignore` excludes the database and its SQLite journal files.
-2. Push the project to a Git provider repository that your Render account can access. This workspace is not currently connected to a Git repository.
-3. In Render, choose **New → Blueprint**, connect that repository, and apply `render.yaml`. Confirm the paid plan and persistent disk shown in the Blueprint.
-4. When the deployment is live, open its `onrender.com` URL and create the first administrator and mill workspace. The deployed database starts empty; the local database is not copied.
+1. Make sure the project is pushed to [the GitHub repository](https://github.com/cssaifurrehman-art/Ricemill). The `.gitignore` excludes local SQLite files, `.env` files, and `node_modules`.
+2. Sign in to [Vercel](https://vercel.com), choose **Add New → Project**, import `cssaifurrehman-art/Ricemill`, and deploy the `main` branch. Keep the project root as the root directory. The repository's `vercel.json` builds the frontend into `dist`; Vercel detects the API function under `api/`.
+3. In Vercel, open **Storage/Marketplace** and add a Neon PostgreSQL database (or connect an existing fresh Neon project). Use a pooled Neon connection string and make sure Vercel has it in the `DATABASE_URL` environment variable for **Production**. Do not paste the connection string into source code or commit it.
+4. Redeploy after adding the database environment variable. Visit `https://YOUR-PROJECT.vercel.app/api/health`; a healthy deployment responds with `{"ok":true,"database":"postgres"}`. The first API request creates the required tables automatically.
+5. Open the Vercel app URL and create the first administrator and mill workspace. The hosted database starts empty. Existing records in `grainflow.sqlite3` stay on your computer.
 
-Render must receive the repository to build the service. Do not add a local `.env` file or SQLite database to the repository. After setup, keep an independent backup of important mill records in addition to the persistent disk.
+If `api/health` reports that the database is unavailable, check Vercel **Settings → Environment Variables** and confirm `DATABASE_URL` is set for Production, then redeploy. Keep the Neon database credentials private.
 
 ## Accounts and shared access
 
@@ -31,10 +32,23 @@ The first person to open the app creates the mill workspace and administrator ac
 
 ### Recover the administrator password
 
-There is no email service configured, so password recovery requires access to the computer hosting the mill server. From the app folder, run `node server.mjs --issue-admin-reset admin@mill.com` with the administrator's email (set `GRAINFLOW_DB_PATH` first if the app uses a non-default database). Enter the one-time code printed in the terminal on **Forgot administrator password?** The code expires after 15 minutes and is invalidated after use or when a new code is generated. Resetting the password signs out all existing sessions.
+There is no email service configured, so a deployed Vercel app's reset code is issued from a trusted computer with access to the Vercel project's production environment:
 
-The default server listens on localhost. To make it reachable on a trusted local network, set `HOST=0.0.0.0` and configure the host firewall. Do not send passwords or session cookies over an untrusted network; use an HTTPS reverse proxy and set `TRUST_PROXY=1` only when requests reach the app through that trusted proxy.
+1. Install the Vercel CLI with `npm install --global vercel`, sign in with `vercel login`, and link the local project with `vercel link`.
+2. From the project folder run `npm ci` to install the Neon driver.
+3. Pull the production environment into the ignored local file: `vercel env pull .env.local --environment=production`.
+4. Run `npm run admin-reset -- admin@mill.com`, replacing the address with the administrator's email. The one-time code is printed in the terminal; enter it on **Forgot administrator password?**
+
+The code expires after 15 minutes and is invalidated after use or when a new code is issued. Resetting the password signs out all existing sessions. Keep `.env.local` private; it contains the database credential and is excluded from Git.
+
+For local SQLite recovery, run `node server.mjs --issue-admin-reset admin@mill.com`. This command affects only the local SQLite database, not the Vercel database.
+
+## Alternative: Render with persistent SQLite
+
+The root `render.yaml` defines a Node web service with a persistent disk for a fresh SQLite database. Render's free service filesystem is temporary and must not be used for this database. Create a Blueprint in Render from this repository, confirm the paid disk-backed plan, and create the first administrator after it becomes live. This is separate from the Vercel/Neon deployment and does not share its database.
+
+The default local server listens on localhost. To make it reachable on a trusted local network, set `HOST=0.0.0.0` and configure the host firewall. Do not send passwords or session cookies over an untrusted network; use an HTTPS reverse proxy and set `TRUST_PROXY=1` only when requests reach the app through that trusted proxy.
 
 This local starter does not include email-based password recovery, user removal/role management, automated off-device backups, tax/e-invoicing integration, or external weighbridge hardware integration. Keep a separate copy of the JSON backup.
 
-Sign-in and shared SQLite data require opening the app through the server; opening `index.html` directly is not supported.
+For local use, sign-in and shared SQLite data require opening the app through `node server.mjs`; opening `index.html` directly is not supported. For the deployed version, use the Vercel project URL.

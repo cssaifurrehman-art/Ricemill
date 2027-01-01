@@ -8,6 +8,11 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "check": "node --check server.mjs"
+    "check": "node --check server.mjs && node --check api/index.mjs && node --check lib/neon-db.mjs && node --check scripts/issue-neon-admin-reset.mjs && node --check scripts/build.mjs",
+    "build": "npm run check && node scripts/build.mjs",
+    "admin-reset": "node --env-file=.env.local scripts/issue-neon-admin-reset.mjs"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2"
   }
 }
