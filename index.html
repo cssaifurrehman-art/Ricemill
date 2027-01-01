@@ -2476,7 +2476,7 @@
       document.getElementById('print-content').innerHTML = `
         <div class="border-b-2 border-slate-900 pb-4 mb-5 flex justify-between items-start">
           <div>
-            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">AL-REHMAN RICE MILLS</h2>
+            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">${escapeHtml(currentUser?.millName || 'Rice Mill')}</h2>
             <p class="text-xs text-slate-500">GT Road Industrial Estate, Gujranwala, Pakistan</p>
             <p class="text-xs font-semibold text-emerald-700 mt-1">INWARD PADDY GATE PASS & WEIGHBRIDGE SLIP</p>
           </div>
@@ -2515,7 +2515,7 @@
       document.getElementById('print-content').innerHTML = `
         <div class="border-b-2 border-slate-900 pb-4 mb-5 flex justify-between items-start">
           <div>
-            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">AL-REHMAN RICE MILLS</h2>
+            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">${escapeHtml(currentUser?.millName || 'Rice Mill')}</h2>
             <p class="text-xs text-slate-500">GT Road Industrial Estate, Gujranwala, Pakistan</p>
             <p class="text-xs font-semibold text-emerald-700 mt-1">SALES INVOICE & OUTWARD GATE PASS</p>
           </div>
