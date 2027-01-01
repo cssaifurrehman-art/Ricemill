@@ -1,0 +1,10 @@
+node_modules/
+.env
+.env.*
+!.env.example
+grainflow.sqlite3
+grainflow.sqlite3-shm
+grainflow.sqlite3-wal
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal

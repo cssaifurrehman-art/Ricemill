@@ -1,0 +1,2893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GrainFlow Rice Mill — Paddy, Production & Khata</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --rice-cream: #f3f6f1;
+      --rice-paper: #ffffff;
+      --rice-green: #2f704d;
+      --rice-green-dark: #123b2c;
+      --rice-leaf: #85a98b;
+      --rice-gold: #e4b85e;
+      --rice-ink: #172d25;
+      --rice-muted: #718078;
+      --rice-line: #e5ebe5;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background:
+        radial-gradient(ellipse at 88% 0%, rgba(160, 194, 164, .15), transparent 30rem),
+        var(--rice-cream);
+      color: var(--rice-ink);
+    }
+
+    button, input, select {
+      font: inherit;
+    }
+
+    button {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    #sidebar {
+      width: 272px;
+      background:
+        radial-gradient(ellipse at 0% 0%, rgba(139, 185, 133, .14), transparent 24rem),
+        linear-gradient(165deg, #153d2d 0%, #102f24 72%, #0d281f 100%);
+      border-right: 1px solid rgba(255,255,255,.07);
+      box-shadow: 12px 0 36px rgba(20, 52, 37, .08);
+    }
+
+    #sidebar > div:first-child {
+      min-height: 76px;
+    }
+
+    #sidebar nav {
+      padding: 1.3rem .85rem;
+    }
+
+    #sidebar nav p {
+      color: #789488;
+      letter-spacing: .14em;
+    }
+
+    #sidebar nav .nav-btn {
+      min-height: 44px;
+      padding: .68rem .85rem;
+      border-radius: 13px;
+      color: #c1d0c8;
+      transition: background .18s ease, color .18s ease, transform .18s ease;
+    }
+
+    .nav-btn[data-nav] {
+      border: 1px solid transparent;
+    }
+
+    #sidebar nav .nav-btn[data-nav]:hover {
+      background: rgba(255, 255, 255, .075);
+      color: #fff;
+      transform: translateX(2px);
+    }
+
+    #sidebar nav .nav-btn.bg-emerald-600 {
+      background: linear-gradient(105deg, #347b53, #286948);
+      color: #fff;
+      box-shadow: 0 8px 18px rgba(7, 24, 16, .2);
+    }
+
+    #sidebar nav .nav-btn i {
+      color: #91b9a2;
+    }
+
+    #sidebar nav .nav-btn.bg-emerald-600 i {
+      color: #d1e8d8;
+    }
+
+    #sidebar > div:last-child {
+      padding: 1rem;
+    }
+
+    #sidebar > div:last-child > div:first-child {
+      border: 1px solid rgba(221, 239, 226, .08);
+      background: rgba(255,255,255,.055);
+      border-radius: 15px;
+    }
+
+    main > section > .bg-white,
+    #section-dashboard .bg-white {
+      background-color: var(--rice-paper);
+      border-color: var(--rice-line);
+      border-radius: 20px;
+      box-shadow: 0 8px 24px rgba(24, 52, 36, .045);
+    }
+
+    #app-shell header {
+      min-height: 72px;
+      background: rgba(255,255,255,.91);
+      border-color: var(--rice-line);
+      box-shadow: 0 4px 18px rgba(28, 54, 39, .035);
+      backdrop-filter: blur(16px);
+    }
+
+    #app-shell main {
+      max-width: 1680px;
+      padding-top: 1.8rem;
+      padding-bottom: 3rem;
+    }
+
+    #page-title {
+      letter-spacing: -.025em;
+    }
+
+    #page-subtitle {
+      margin-top: .2rem;
+      color: var(--rice-muted);
+    }
+
+    #section-dashboard .rice-hero {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 83% 27%, rgba(225, 190, 110, .25), transparent 22rem),
+        linear-gradient(112deg, #153c2c 0%, #23583d 57%, #37714d 100%);
+      border: 1px solid rgba(255, 255, 255, .15);
+      border-radius: 26px;
+      box-shadow: 0 18px 46px rgba(23, 68, 43, .16);
+    }
+
+    #section-dashboard .rice-hero::after {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      width: 22rem;
+      height: 22rem;
+      right: -5rem;
+      top: -11rem;
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: 50%;
+      box-shadow: 0 0 0 2.2rem rgba(255,255,255,.025), 0 0 0 4.4rem rgba(255,255,255,.025);
+      transform: rotate(-18deg);
+    }
+
+    .rice-hero-art {
+      position: absolute;
+      z-index: 0;
+      width: min(28%, 17rem);
+      height: auto;
+      right: 5%;
+      bottom: -11%;
+      color: rgba(239, 210, 145, .34);
+      transform: rotate(8deg);
+      filter: drop-shadow(0 10px 24px rgba(0,0,0,.08));
+      pointer-events: none;
+    }
+
+    .rice-kpi {
+      position: relative;
+      overflow: hidden;
+      border-radius: 19px;
+      border-color: var(--rice-line);
+      transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+    }
+
+    .rice-kpi:hover {
+      transform: translateY(-2px);
+      border-color: #d3e2d5;
+      box-shadow: 0 16px 34px rgba(30, 64, 42, .09);
+    }
+
+    .rice-kpi::after {
+      content: "";
+      position: absolute;
+      width: 5rem;
+      height: 5rem;
+      right: -2.4rem;
+      bottom: -2.4rem;
+      border-radius: 999px;
+      background: rgba(73, 132, 87, .08);
+    }
+
+    #app-shell input, #app-shell select {
+      min-height: 42px;
+      border-radius: 11px;
+      border-color: #dce5dc;
+      background-color: #fff;
+      transition: border-color .18s ease, box-shadow .18s ease;
+    }
+
+    #app-shell input:focus, #app-shell select:focus {
+      border-color: #5d9870 !important;
+      box-shadow: 0 0 0 3px rgba(71, 133, 87, .13);
+      --tw-ring-color: transparent !important;
+    }
+
+    #app-shell table thead {
+      background: #f5f8f4;
+    }
+
+    #app-shell table thead th {
+      color: #738178;
+      letter-spacing: .045em;
+    }
+
+    #app-shell table tbody tr {
+      transition: background-color .15s ease;
+    }
+
+    #database-status {
+      border-color: #dce9dd;
+      background: #f2f8f2;
+      color: #3c7450;
+    }
+
+    #modal-invite > div,
+    #modal-payment > div,
+    #modal-party > div,
+    #modal-ledger > div,
+    #modal-reset > div,
+    #print-modal-area {
+      border-radius: 22px;
+      box-shadow: 0 28px 80px rgba(10, 28, 18, .24);
+    }
+
+    @media (max-width: 767px) {
+      #sidebar {
+        width: min(84vw, 300px);
+      }
+
+      #app-shell main {
+        padding: 1rem;
+      }
+
+      #section-dashboard .rice-hero {
+        border-radius: 21px;
+      }
+
+      .rice-hero-art {
+        width: 31%;
+        right: -2%;
+        bottom: -4%;
+        opacity: .65;
+      }
+
+      #database-status {
+        display: none;
+      }
+    }
+
+    #auth-screen {
+      background:
+        radial-gradient(ellipse at 8% 95%, rgba(220, 183, 101, .16), transparent 26rem),
+        radial-gradient(ellipse at 95% 0%, rgba(97, 150, 107, .14), transparent 30rem),
+        #f3f6f1;
+    }
+
+    .auth-panel {
+      background:
+        radial-gradient(ellipse at 75% 12%, rgba(202, 177, 108, .24), transparent 20rem),
+        linear-gradient(145deg, #123b2c 0%, #1c553a 57%, #39714b 100%);
+    }
+
+    #auth-screen > div {
+      max-width: 1080px;
+      border-color: #e2e9df;
+      border-radius: 28px;
+      box-shadow: 0 34px 90px rgba(25, 55, 37, .13);
+    }
+
+    #auth-screen .auth-panel {
+      min-height: 40rem;
+      padding: clamp(2rem, 5vw, 3.5rem);
+    }
+
+    #auth-screen .auth-panel::after {
+      content: "";
+      position: absolute;
+      right: -9rem;
+      bottom: 1rem;
+      width: 28rem;
+      height: 28rem;
+      border: 1px solid rgba(255,255,255,.1);
+      border-radius: 50%;
+      box-shadow: 0 0 0 2.5rem rgba(255,255,255,.025), 0 0 0 5rem rgba(255,255,255,.025);
+    }
+
+    #auth-screen .auth-panel > div {
+      z-index: 1;
+    }
+
+    #auth-screen .auth-panel > div:first-child {
+      z-index: 2;
+    }
+
+    #auth-screen .auth-form-content {
+      padding: clamp(2rem, 5vw, 3.5rem);
+    }
+
+    #auth-eyebrow {
+      letter-spacing: .18em;
+    }
+
+    #auth-heading {
+      letter-spacing: -.045em;
+    }
+
+    #auth-screen form label {
+      color: #35473d;
+      letter-spacing: .01em;
+    }
+
+    .auth-input {
+      width: 100%;
+      min-height: 48px;
+      border: 1px solid #dce5dc;
+      border-radius: 12px;
+      background: #fff;
+      padding: .8rem 1rem;
+      color: #25332b;
+      outline: none;
+      transition: border-color .18s, box-shadow .18s, background-color .18s;
+    }
+
+    .auth-input::placeholder {
+      color: #a1aaa3;
+    }
+
+    .auth-input:focus {
+      border-color: #5d9870;
+      background: #fff;
+      box-shadow: 0 0 0 4px rgba(71, 133, 87, .13);
+    }
+
+    #auth-screen form button[type="submit"] {
+      min-height: 49px;
+      border-radius: 12px;
+      background: linear-gradient(100deg, #216443, #174c36);
+      box-shadow: 0 10px 22px rgba(23, 78, 51, .16);
+      transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+    }
+
+    #auth-screen form button[type="submit"]:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.05);
+      box-shadow: 0 14px 26px rgba(23, 78, 51, .2);
+    }
+
+    @media (max-width: 767px) {
+      #auth-screen {
+        align-items: flex-start;
+        padding: 1rem;
+      }
+
+      #auth-screen > div {
+        border-radius: 23px;
+      }
+
+      #auth-screen .auth-form-content {
+        padding: 1.5rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        transition-duration: .01ms !important;
+      }
+    }
+
+    /* Print Styles for Gate Pass & Sales Invoice Modals */
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #print-modal-area, #print-modal-area * {
+        visibility: visible;
+      }
+      #print-modal-area {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        box-shadow: none !important;
+        border: none !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased overflow-x-hidden">
+
+  <section id="auth-screen" class="min-h-screen flex items-center justify-center p-4 sm:p-8">
+    <div class="w-full max-w-5xl overflow-hidden rounded-[2rem] border border-[#e8e3d3] bg-[#fffdf6] shadow-2xl shadow-emerald-950/10 md:grid md:grid-cols-[.95fr_1.05fr]">
+      <div class="auth-panel relative hidden min-h-[38rem] overflow-hidden p-10 text-white md:flex md:flex-col md:justify-between">
+        <div class="auth-decoration absolute -right-4 -top-4 pointer-events-none">
+          <svg viewBox="0 0 280 420" class="h-[24rem] w-[16rem] text-amber-200/30" fill="none" aria-hidden="true">
+            <path d="M92 402C109 300 145 187 197 38M107 340C160 325 193 294 211 248M119 301C83 267 67 229 65 190M139 245C185 227 215 198 229 158M151 209C117 177 102 143 106 108M170 160C204 141 225 115 232 84" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+            <path d="M190 60C174 43 171 29 177 14M198 50C217 38 223 24 219 9M182 83C160 66 155 51 161 36M205 75C226 62 232 48 228 33M169 119C148 101 145 86 152 71M216 109C238 98 246 83 244 68M157 154C134 139 126 124 129 108M222 151C245 142 256 128 257 113M143 197C118 184 108 170 107 154M206 194C231 184 245 170 249 155M126 249C99 241 85 228 79 211M190 241C216 232 232 219 240 203" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="relative">
+          <div class="flex items-center gap-3">
+            <div class="flex h-11 w-11 items-center justify-center rounded-2xl border border-emerald-100/20 bg-emerald-100/10 text-amber-200"><i class="fa-solid fa-wheat-awn text-xl"></i></div>
+            <div><p class="font-extrabold tracking-tight">GrainFlow</p><p class="text-xs text-emerald-100/75">Rice mill management</p></div>
+          </div>
+          <p class="mt-20 text-xs font-semibold uppercase tracking-[.25em] text-amber-200">A better harvest starts here</p>
+          <h1 class="mt-4 max-w-md text-4xl font-extrabold leading-tight">Your mill.<br />In good hands.</h1>
+          <p class="mt-5 max-w-sm text-sm leading-6 text-emerald-50/80">Keep procurement, production, stock and khata connected—so the whole team works from the same ledger.</p>
+        </div>
+        <div class="relative grid grid-cols-3 gap-3 text-xs">
+          <div class="rounded-2xl border border-white/10 bg-white/10 p-4"><i class="fa-solid fa-scale-balanced mb-3 text-amber-200"></i><p class="font-semibold">Weighbridge</p><p class="mt-1 text-emerald-50/65">Maund & quality</p></div>
+          <div class="rounded-2xl border border-white/10 bg-white/10 p-4"><i class="fa-solid fa-gears mb-3 text-amber-200"></i><p class="font-semibold">Production</p><p class="mt-1 text-emerald-50/65">Yield & recovery</p></div>
+          <div class="rounded-2xl border border-white/10 bg-white/10 p-4"><i class="fa-solid fa-book-open mb-3 text-amber-200"></i><p class="font-semibold">Shared khata</p><p class="mt-1 text-emerald-50/65">Team in sync</p></div>
+        </div>
+      </div>
+      <div class="auth-form-content p-6 sm:p-10 lg:p-12">
+        <div class="mb-8 flex items-center gap-3 md:hidden">
+          <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-900 text-amber-200"><i class="fa-solid fa-wheat-awn"></i></div>
+          <div><p class="font-extrabold text-emerald-950">GrainFlow</p><p class="text-xs text-slate-500">Rice mill management</p></div>
+        </div>
+        <div class="mb-8">
+          <p id="auth-eyebrow" class="text-xs font-bold uppercase tracking-[.2em] text-emerald-700">Mill workspace</p>
+          <h2 id="auth-heading" class="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">Welcome back</h2>
+          <p id="auth-description" class="mt-2 text-sm leading-6 text-slate-500">Sign in to your mill workspace and continue where your team left off.</p>
+        </div>
+        <div id="auth-message" class="mb-5 hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+        <div id="auth-role-switch" class="mb-5 grid grid-cols-2 gap-2" role="group" aria-label="Choose account type">
+          <button id="admin-login-choice" type="button" aria-pressed="true" onclick="setLoginRole('admin')" class="rounded-xl border px-4 py-3 text-sm font-bold transition">Administrator</button>
+          <button id="employee-login-choice" type="button" aria-pressed="false" onclick="setLoginRole('member')" class="rounded-xl border px-4 py-3 text-sm font-bold transition">Employee</button>
+        </div>
+        <form id="auth-login-form" onsubmit="handleLogin(event)" class="space-y-4">
+          <label class="block text-xs font-semibold text-slate-700">Email address
+            <input id="auth-login-email" class="auth-input mt-1.5" type="email" autocomplete="username" required placeholder="you@mill.com" />
+          </label>
+          <label class="block text-xs font-semibold text-slate-700">Password
+            <input id="auth-login-password" class="auth-input mt-1.5" type="password" autocomplete="current-password" required placeholder="Your password" />
+          </label>
+          <button type="submit" class="w-full rounded-xl bg-emerald-800 px-5 py-3 font-bold text-white shadow-lg shadow-emerald-900/15 transition hover:bg-emerald-900">Sign in <i class="fa-solid fa-arrow-right ml-2"></i></button>
+        </form>
+        <p id="admin-forgot-wrap" class="mt-4 text-right text-sm">
+          <button type="button" onclick="setAuthMode('admin-reset')" class="font-semibold text-emerald-800 hover:text-emerald-950">Forgot administrator password?</button>
+        </p>
+        <form id="auth-signup-form" onsubmit="handleSignup(event)" class="hidden space-y-4">
+          <label class="block text-xs font-semibold text-slate-700">Your name
+            <input id="auth-signup-name" class="auth-input mt-1.5" type="text" autocomplete="name" minlength="2" maxlength="80" required placeholder="Full name" />
+          </label>
+          <label class="block text-xs font-semibold text-slate-700">Work email
+            <input id="auth-signup-email" class="auth-input mt-1.5" type="email" autocomplete="email" required placeholder="you@mill.com" />
+          </label>
+          <label class="block text-xs font-semibold text-slate-700">Password <span class="font-normal text-slate-400">(at least 12 characters)</span>
+            <input id="auth-signup-password" class="auth-input mt-1.5" type="password" autocomplete="new-password" minlength="12" maxlength="256" required placeholder="Create a strong password" />
+          </label>
+          <label id="auth-mill-name-wrap" class="block text-xs font-semibold text-slate-700">Mill / company name
+            <input id="auth-mill-name" class="auth-input mt-1.5" type="text" maxlength="100" placeholder="Al-Rehman Rice Mills" />
+          </label>
+          <label id="auth-invite-wrap" class="hidden block text-xs font-semibold text-slate-700">Mill invite code
+            <input id="auth-invite-code" class="auth-input mt-1.5 uppercase" type="text" autocomplete="off" placeholder="Ask your mill administrator" />
+          </label>
+          <button type="submit" class="w-full rounded-xl bg-emerald-800 px-5 py-3 font-bold text-white shadow-lg shadow-emerald-900/15 transition hover:bg-emerald-900">Create account <i class="fa-solid fa-arrow-right ml-2"></i></button>
+        </form>
+        <p id="auth-admin-create-help" class="hidden mt-4 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-xs leading-5 text-emerald-900">To add another administrator without an invite code, sign in as an administrator and choose <strong>Add admin</strong>.</p>
+        <form id="auth-admin-reset-form" onsubmit="handleAdminPasswordReset(event)" class="hidden space-y-4">
+          <label class="block text-xs font-semibold text-slate-700">Administrator email
+            <input id="auth-reset-email" class="auth-input mt-1.5" type="email" autocomplete="username" required placeholder="admin@mill.com" />
+          </label>
+          <label class="block text-xs font-semibold text-slate-700">One-time reset code
+            <input id="auth-reset-code" class="auth-input mt-1.5" type="text" autocomplete="off" required placeholder="Generate this on the mill server" />
+          </label>
+          <label class="block text-xs font-semibold text-slate-700">New password <span class="font-normal text-slate-400">(at least 12 characters)</span>
+            <input id="auth-reset-password" class="auth-input mt-1.5" type="password" autocomplete="new-password" minlength="12" maxlength="256" required placeholder="Choose a strong password" />
+          </label>
+          <button type="submit" class="w-full rounded-xl bg-emerald-800 px-5 py-3 font-bold text-white shadow-lg shadow-emerald-900/15 transition hover:bg-emerald-900">Reset administrator password <i class="fa-solid fa-arrow-right ml-2"></i></button>
+          <button type="button" onclick="setAuthMode('login')" class="w-full py-2 text-sm font-semibold text-emerald-800 hover:text-emerald-950">Back to sign in</button>
+        </form>
+        <p id="auth-toggle-wrap" class="mt-6 text-center text-sm text-slate-500">
+          <span id="auth-toggle-copy">New to GrainFlow?</span>
+          <button id="auth-toggle-button" type="button" onclick="toggleAuthMode()" class="ml-1 font-bold text-emerald-800 hover:text-emerald-950">Create your mill</button>
+        </p>
+        <p id="auth-footnote" class="mt-6 border-t border-[#eee9da] pt-5 text-xs leading-5 text-slate-400">Your mill data is shared only with users who have a valid workspace invite.</p>
+      </div>
+    </div>
+  </section>
+
+  <div id="app-shell" class="hidden">
+  <!-- Toast Notification Container (No alert() used) -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden lg:hidden"></div>
+
+  <div class="flex min-h-screen">
+    <!-- ==================== SIDEBAR ==================== -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-64 bg-slate-900 text-slate-200 flex flex-col transition-transform duration-300 -translate-x-full lg:translate-x-0 lg:static lg:shrink-0">
+      <!-- Brand Logo -->
+      <div class="h-16 flex items-center justify-between px-5 border-b border-slate-800">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+            <i class="fa-solid fa-wheat-awn text-lg"></i>
+          </div>
+          <div>
+            <h1 class="font-bold text-white text-base leading-tight tracking-tight">GrainFlow ERP</h1>
+            <p id="sidebar-mill-name" class="text-[11px] text-slate-400">Al-Rehman Rice Mills</p>
+          </div>
+        </div>
+        <button onclick="toggleSidebar()" class="lg:hidden text-slate-400 hover:text-white p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Navigation Links -->
+      <nav class="flex-1 px-3 py-5 space-y-1.5 overflow-y-auto">
+        <p class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">Operations</p>
+
+        <button onclick="navigateTo('dashboard')" data-nav="dashboard" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all bg-emerald-600 text-white shadow-sm shadow-emerald-900/40">
+          <i class="fa-solid fa-chart-pie w-5 text-center"></i>
+          <span>Dashboard Overview</span>
+        </button>
+
+        <button onclick="navigateTo('inward')" data-nav="inward" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-truck-ramp-box w-5 text-center"></i>
+          <span>Inward Paddy</span>
+        </button>
+
+        <button onclick="navigateTo('milling')" data-nav="milling" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-gears w-5 text-center"></i>
+          <span>Milling Batches</span>
+        </button>
+
+        <button onclick="navigateTo('sales')" data-nav="sales" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-file-invoice-dollar w-5 text-center"></i>
+          <span>Sales & Gate Pass</span>
+        </button>
+
+        <p class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 mt-5 mb-2">Accounts</p>
+
+        <button onclick="navigateTo('parties')" data-nav="parties" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-book-open w-5 text-center"></i>
+          <span>Parties & Khata</span>
+        </button>
+        <button onclick="navigateTo('expenses')" data-nav="expenses" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-receipt w-5 text-center"></i>
+          <span>Mill Expenses</span>
+        </button>
+      </nav>
+
+      <!-- Sidebar Footer -->
+      <div class="p-4 border-t border-slate-800 space-y-3">
+        <div class="bg-slate-800/70 rounded-xl p-3 text-xs">
+          <div class="flex items-center justify-between text-slate-400 mb-1">
+            <span>Location</span>
+            <span class="text-emerald-400 font-medium">Gujranwala</span>
+          </div>
+          <div class="flex items-center justify-between text-slate-400">
+            <span>Season</span>
+            <span class="text-slate-200 font-medium">2026-27</span>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="exportBackup()" class="flex items-center justify-center gap-2 px-2 py-2 rounded-xl text-xs font-medium text-emerald-200 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 transition-colors">
+            <i class="fa-solid fa-download"></i><span>Backup</span>
+          </button>
+          <button id="reset-demo-button" onclick="openResetConfirmModal()" class="flex items-center justify-center gap-2 px-2 py-2 rounded-xl text-xs font-medium text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 transition-colors">
+            <i class="fa-solid fa-rotate-left"></i><span>Reset Demo</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ==================== MAIN CONTENT ==================== -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Header Bar -->
+      <header class="h-16 bg-white border-b border-slate-200 sticky top-0 z-30 flex items-center justify-between px-4 sm:px-6 lg:px-8">
+        <div class="flex items-center gap-3">
+          <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors">
+            <i class="fa-solid fa-bars text-lg"></i>
+          </button>
+          <div>
+            <h2 id="page-title" class="text-lg sm:text-xl font-bold text-slate-900">Dashboard Overview</h2>
+            <p id="page-subtitle" class="text-xs text-slate-500 hidden sm:block">Real-time overview of paddy procurement, milling yield, and khata balances</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <span id="database-status" class="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            Auto-saved Locally
+          </span>
+          <span id="current-user-name" class="hidden sm:inline text-xs font-semibold text-slate-600"></span>
+          <button id="team-invite-button" onclick="openTeamInvite()" class="hidden rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"><i class="fa-solid fa-user-plus mr-1"></i>Invite team</button>
+          <button id="team-admin-button" onclick="openAdminUserModal()" title="Create an additional administrator account" class="hidden rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><i class="fa-solid fa-user-shield mr-1"></i>Add admin</button>
+          <button onclick="logout()" class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"><i class="fa-solid fa-arrow-right-from-bracket mr-1"></i><span class="hidden sm:inline">Sign out</span></button>
+          <div id="current-user-initials" class="w-9 h-9 rounded-full bg-slate-900 text-emerald-400 flex items-center justify-center text-sm font-bold">
+            GF
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Workspace -->
+      <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+
+        <!-- ==================== SECTION 1: DASHBOARD OVERVIEW ==================== -->
+        <section id="section-dashboard" class="space-y-6">
+          <div class="rice-hero rounded-[1.75rem] px-6 py-7 sm:px-9 sm:py-9 text-white">
+            <svg class="rice-hero-art" viewBox="0 0 280 420" fill="none" aria-hidden="true">
+              <path d="M92 402C109 300 145 187 197 38M107 340C160 325 193 294 211 248M119 301C83 267 67 229 65 190M139 245C185 227 215 198 229 158M151 209C117 177 102 143 106 108M170 160C204 141 225 115 232 84" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+              <path d="M190 60C174 43 171 29 177 14M198 50C217 38 223 24 219 9M182 83C160 66 155 51 161 36M205 75C226 62 232 48 228 33M169 119C148 101 145 86 152 71M216 109C238 98 246 83 244 68M157 154C134 139 126 124 129 108M222 151C245 142 256 128 257 113M143 197C118 184 108 170 107 154M206 194C231 184 245 170 249 155M126 249C99 241 85 228 79 211M190 241C216 232 232 219 240 203" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+            <div class="relative z-10 max-w-2xl">
+              <p id="dashboard-mill-caption" class="text-xs sm:text-sm font-semibold uppercase tracking-[.22em] text-amber-200">Al-Rehman Rice Mills · Gujranwala</p>
+              <h3 class="mt-3 text-3xl sm:text-4xl font-extrabold tracking-tight">From paddy to prosperity.</h3>
+              <p class="mt-3 max-w-xl text-sm sm:text-base leading-relaxed text-emerald-50/85">One clear view of procurement, milling yield, finished stock and every rupee moving through your mill.</p>
+              <div class="mt-6 flex flex-wrap gap-3">
+                <button onclick="navigateTo('inward')" class="rounded-xl bg-amber-300 px-4 py-2.5 text-sm font-bold text-emerald-950 hover:bg-amber-200 transition-colors"><i class="fa-solid fa-truck-ramp-box mr-2"></i>New Paddy Inward</button>
+                <button onclick="navigateTo('milling')" class="rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/20 transition-colors"><i class="fa-solid fa-gears mr-2"></i>Log Milling Batch</button>
+              </div>
+            </div>
+          </div>
+          <!-- KPI Cards Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6 gap-4">
+            <!-- KPI 1: Raw Paddy Stock -->
+            <div class="rice-kpi bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Raw Paddy Stock</span>
+                <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                  <i class="fa-solid fa-truck-ramp-box text-sm"></i>
+                </div>
+              </div>
+              <div id="kpi-paddy-kg" class="text-2xl font-bold text-slate-900 tabular-nums">0 kg</div>
+              <p id="kpi-paddy-maund" class="text-xs text-slate-500 mt-1 tabular-nums">0.00 Maunds (40kg)</p>
+            </div>
+
+            <!-- KPI 2: Finished Rice Stock -->
+            <div class="rice-kpi bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Finished Rice Stock</span>
+                <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <i class="fa-solid fa-wheat-awn text-sm"></i>
+                </div>
+              </div>
+              <div id="kpi-rice-kg" class="text-2xl font-bold text-slate-900 tabular-nums">0 kg</div>
+              <p id="kpi-rice-maund" class="text-xs text-emerald-600 font-medium mt-1 tabular-nums">0 Bags (50kg eq.)</p>
+            </div>
+
+            <!-- KPI 3: Average Milling Recovery % -->
+            <div class="rice-kpi bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Avg Recovery Rate</span>
+                <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <i class="fa-solid fa-percent text-sm"></i>
+                </div>
+              </div>
+              <div id="kpi-recovery" class="text-2xl font-bold text-slate-900">0.0%</div>
+              <p class="text-xs text-slate-500 mt-1">Head Rice / Paddy Used</p>
+            </div>
+
+            <!-- KPI 4: Total Receivables from Dealers -->
+            <div class="rice-kpi bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Receivables</span>
+                <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <i class="fa-solid fa-arrow-down text-sm"></i>
+                </div>
+              </div>
+              <div id="kpi-receivables" class="text-2xl font-bold text-slate-900">PKR 0</div>
+              <p class="text-xs text-slate-500 mt-1">Outstanding from dealers</p>
+            </div>
+
+            <!-- KPI 5: Total Payables to Farmers -->
+            <div class="rice-kpi bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Payables</span>
+                <div class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                  <i class="fa-solid fa-arrow-up text-sm"></i>
+                </div>
+              </div>
+              <div id="kpi-payables" class="text-2xl font-bold text-slate-900">PKR 0</div>
+              <p class="text-xs text-slate-500 mt-1">Outstanding to suppliers</p>
+            </div>
+            <button onclick="navigateTo('expenses')" class="rice-kpi bg-white rounded-2xl p-5 border border-slate-200 text-left shadow-sm hover:shadow-md transition-shadow">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Operating Costs</span>
+                <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
+                  <i class="fa-solid fa-receipt text-sm"></i>
+                </div>
+              </div>
+              <div id="kpi-expenses" class="text-2xl font-bold text-slate-900">PKR 0</div>
+              <p class="text-xs text-slate-500 mt-1">View mill expense cashbook</p>
+            </button>
+          </div>
+
+          <!-- Charts Grid -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="font-bold text-slate-900">Paddy Variety Stock Breakdown (kg)</h3>
+                <span class="text-xs px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-medium">Chart.js</span>
+              </div>
+              <div class="relative h-64 w-full">
+                <canvas id="chart-variety-stock"></canvas>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="font-bold text-slate-900">Monthly Milling Recovery %</h3>
+                <span class="text-xs px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-medium">Head Rice Yield</span>
+              </div>
+              <div class="relative h-64 w-full">
+                <canvas id="chart-monthly-recovery"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Stock Breakdown Grid -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Stock by Variety -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="font-bold text-slate-900">Raw Paddy & Head Rice by Variety</h3>
+                <span class="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-medium">Live Stock</span>
+              </div>
+              <div id="dashboard-variety-breakdown" class="space-y-4">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+            <!-- Stock by By-Products -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="font-bold text-slate-900">Output & By-Products Inventory</h3>
+                <span class="text-xs px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-medium">kg Available</span>
+              </div>
+              <div id="dashboard-byproduct-breakdown" class="grid grid-cols-2 gap-3">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Recent Activity Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+              <h3 class="font-bold text-slate-900">Recent Mill Activity</h3>
+              <button onclick="navigateTo('inward')" class="text-xs font-semibold text-emerald-600 hover:text-emerald-700">
+                + New Gate Pass
+              </button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-500 text-xs uppercase font-semibold">
+                  <tr>
+                    <th class="px-5 py-3">Date</th>
+                    <th class="px-5 py-3">Activity</th>
+                    <th class="px-5 py-3">Party / Variety</th>
+                    <th class="px-5 py-3 text-right">Quantity</th>
+                    <th class="px-5 py-3 text-right">Amount</th>
+                  </tr>
+                </thead>
+                <tbody id="dashboard-recent-table" class="divide-y divide-slate-100">
+                  <!-- Populated by JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SECTION 2: INWARD PADDY ==================== -->
+        <section id="section-inward" class="hidden space-y-6">
+          <!-- Add Purchase Form -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+            <div class="flex items-center justify-between mb-5">
+              <div>
+                <h3 class="font-bold text-slate-900 text-base">New Inward Paddy Gate Pass & Weighbridge Entry</h3>
+                <p class="text-xs text-slate-500">Enter truck weights to auto-calculate net weight, maunds, and total payable amount.</p>
+              </div>
+              <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                1 Maund = 40 kg
+              </span>
+            </div>
+
+            <form id="form-inward" onsubmit="handleAddInward(event)" class="space-y-5">
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Farmer / Supplier *</label>
+                  <select id="inward-party" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Vehicle Number *</label>
+                  <input id="inward-vehicle" type="text" required placeholder="e.g. GWL-4521" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 uppercase" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Paddy Variety *</label>
+                  <select id="inward-variety" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <option value="Basmati 1121">Basmati 1121</option>
+                    <option value="Super Kernel">Super Kernel</option>
+                    <option value="IRRI-6">IRRI-6</option>
+                    <option value="Kainat">Kainat</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Date *</label>
+                  <input id="inward-date" type="date" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Gross Weight (kg) *</label>
+                  <input id="inward-gross" type="number" min="0" step="1" required oninput="calcInwardTotals()" placeholder="0" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tare Weight (kg) *</label>
+                  <input id="inward-tare" type="number" min="0" step="1" required oninput="calcInwardTotals()" placeholder="0" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Moisture (%)</label>
+                  <input id="inward-moisture" type="number" min="0" max="100" step="0.1" value="14.0" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Impurity / Cut (%)</label>
+                  <input id="inward-deduction" type="number" min="0" max="100" step="0.1" value="0" oninput="calcInwardTotals()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+                <div class="col-span-2 sm:col-span-1">
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Rate / Maund (PKR) *</label>
+                  <input id="inward-rate" type="number" min="1" step="1" required oninput="calcInwardTotals()" placeholder="e.g. 4200" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+              </div>
+
+              <!-- Live Calculation Strip -->
+              <div class="bg-slate-900 text-white rounded-2xl p-4 grid grid-cols-2 lg:grid-cols-5 gap-4 items-center">
+                <div>
+                  <p class="text-[11px] text-slate-400 uppercase font-semibold">Net Weight</p>
+                  <p id="calc-inward-net" class="text-lg font-bold text-white tabular-nums">0 kg</p>
+                </div>
+                <div>
+                  <p class="text-[11px] text-rose-300 uppercase font-semibold">Deduction (kg)</p>
+                  <p id="calc-inward-deduct-kg" class="text-lg font-bold text-rose-400 tabular-nums">0 kg</p>
+                </div>
+                <div>
+                  <p class="text-[11px] text-slate-400 uppercase font-semibold">Payable Weight</p>
+                  <p id="calc-inward-payable" class="text-lg font-bold text-amber-400 tabular-nums">0 kg</p>
+                </div>
+                <div>
+                  <p class="text-[11px] text-slate-400 uppercase font-semibold">Total Maunds</p>
+                  <p id="calc-inward-maunds" class="text-lg font-bold text-white tabular-nums">0.00</p>
+                </div>
+                <div class="text-left lg:text-right col-span-2 lg:col-span-1">
+                  <p class="text-[11px] text-emerald-300 uppercase font-semibold">Total Amount</p>
+                  <p id="calc-inward-total" class="text-xl font-extrabold text-emerald-400 tabular-nums">PKR 0</p>
+                </div>
+              </div>
+
+              <div class="flex justify-end">
+                <button type="submit" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition-colors flex items-center gap-2">
+                  <i class="fa-solid fa-plus"></i>
+                  Save Gate Pass & Purchase
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Inward History Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-5 border-b border-slate-100">
+              <h3 class="font-bold text-slate-900">Past Paddy Purchases & Gate Passes</h3>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-500 text-xs uppercase font-semibold">
+                  <tr>
+                    <th class="px-5 py-3">GP # / Date</th>
+                    <th class="px-5 py-3">Farmer</th>
+                    <th class="px-5 py-3">Vehicle / Variety</th>
+                    <th class="px-5 py-3 text-right">Net / Pay (kg)</th>
+                    <th class="px-5 py-3 text-right">Maunds</th>
+                    <th class="px-5 py-3 text-right">Rate/Md</th>
+                    <th class="px-5 py-3 text-right">Total (PKR)</th>
+                    <th class="px-5 py-3 text-center">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="table-inward" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SECTION 3: MILLING BATCHES ==================== -->
+        <section id="section-milling" class="hidden space-y-6">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+            <div class="mb-5">
+              <h3 class="font-bold text-slate-900 text-base">Log New Milling Batch (Production)</h3>
+              <p class="text-xs text-slate-500">Record raw paddy input and finished rice/by-product yields to monitor milling efficiency.</p>
+            </div>
+
+            <form id="form-milling" onsubmit="handleAddMilling(event)" class="space-y-5">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Input Variety *</label>
+                  <select id="mill-variety" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <option value="Basmati 1121">Basmati 1121</option>
+                    <option value="Super Kernel">Super Kernel</option>
+                    <option value="IRRI-6">IRRI-6</option>
+                    <option value="Kainat">Kainat</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Paddy Used (kg) *</label>
+                  <input id="mill-input" type="number" min="1" step="1" required oninput="calcMillingTotals()" placeholder="e.g. 5000" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Batch Date *</label>
+                  <input id="mill-date" type="date" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-emerald-700 mb-1.5">Head Rice (kg) *</label>
+                  <input id="mill-head" type="number" min="0" step="1" required oninput="calcMillingTotals()" placeholder="e.g. 2650" class="w-full rounded-xl border border-emerald-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Broken Rice / Tota (kg)</label>
+                  <input id="mill-broken" type="number" min="0" step="1" value="0" oninput="calcMillingTotals()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Rice Bran / Polish (kg)</label>
+                  <input id="mill-bran" type="number" min="0" step="1" value="0" oninput="calcMillingTotals()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Husk / Phak (kg)</label>
+                  <input id="mill-husk" type="number" min="0" step="1" value="0" oninput="calcMillingTotals()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+              </div>
+
+              <!-- Live Recovery Strip -->
+              <div class="bg-slate-900 text-white rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+                <div>
+                  <p class="text-[11px] text-slate-400 uppercase font-semibold">Total Output Weight</p>
+                  <p id="calc-mill-total" class="text-lg font-bold text-white">0 kg</p>
+                </div>
+                <div>
+                  <p class="text-[11px] text-emerald-300 uppercase font-semibold">Head Rice Recovery %</p>
+                  <p id="calc-mill-recovery" class="text-xl font-extrabold text-emerald-400">0.0%</p>
+                </div>
+                <div class="sm:text-right">
+                  <p class="text-[11px] text-blue-300 uppercase font-semibold">Total Yield % (All Outputs)</p>
+                  <p id="calc-mill-yield" class="text-lg font-bold text-blue-400">0.0%</p>
+                </div>
+              </div>
+
+              <div class="flex justify-end">
+                <button type="submit" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition-colors flex items-center gap-2">
+                  <i class="fa-solid fa-gears"></i>
+                  Record Milling Batch
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Milling History Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-5 border-b border-slate-100">
+              <h3 class="font-bold text-slate-900">Milling Production History</h3>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-500 text-xs uppercase font-semibold">
+                  <tr>
+                    <th class="px-5 py-3">Batch / Date</th>
+                    <th class="px-5 py-3">Variety</th>
+                    <th class="px-5 py-3 text-right">Paddy Used</th>
+                    <th class="px-5 py-3 text-right">Head Rice</th>
+                    <th class="px-5 py-3 text-right">Broken</th>
+                    <th class="px-5 py-3 text-right">Bran / Husk</th>
+                    <th class="px-5 py-3 text-right">Recovery %</th>
+                    <th class="px-5 py-3 text-right">Total Yield %</th>
+                  </tr>
+                </thead>
+                <tbody id="table-milling" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SECTION 4: SALES & OUTWARD GATE PASS ==================== -->
+        <section id="section-sales" class="hidden space-y-6">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+            <div class="mb-5">
+              <h3 class="font-bold text-slate-900 text-base">Create Sales Invoice & Outward Gate Pass</h3>
+              <p class="text-xs text-slate-500">Dispatch rice or by-products to dealers and automatically update their khata balance.</p>
+            </div>
+
+            <form id="form-sales" onsubmit="handleAddSale(event)" class="space-y-5">
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Dealer / Buyer *</label>
+                  <select id="sale-party" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Item Type *</label>
+                  <select id="sale-item" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <option value="Head Rice">Head Rice</option>
+                    <option value="Broken Rice">Broken Rice (Tota)</option>
+                    <option value="Rice Bran">Rice Bran (Polish)</option>
+                    <option value="Husk">Husk (Phak)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Variety *</label>
+                  <select id="sale-variety" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <option value="Basmati 1121">Basmati 1121</option>
+                    <option value="Super Kernel">Super Kernel</option>
+                    <option value="IRRI-6">IRRI-6</option>
+                    <option value="Kainat">Kainat</option>
+                    <option value="Mixed">Mixed / By-Product</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Invoice Date *</label>
+                  <input id="sale-date" type="date" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Bag Size (kg) *</label>
+                  <select id="sale-bagsize" required onchange="calcSaleTotals()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <option value="25">25 kg Bag</option>
+                    <option value="50" selected>50 kg Bag</option>
+                    <option value="100">100 kg Bag</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Quantity of Bags *</label>
+                  <input id="sale-qty" type="number" min="1" step="1" required oninput="calcSaleTotals()" placeholder="e.g. 100" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1.5">Rate per Bag (PKR) *</label>
+                  <input id="sale-rate" type="number" min="1" step="1" required oninput="calcSaleTotals()" placeholder="e.g. 13500" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+              </div>
+
+              <!-- Live Sale Total Strip -->
+              <div class="bg-slate-900 text-white rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <p class="text-[11px] text-slate-400 uppercase font-semibold">Total Dispatched Weight</p>
+                  <p id="calc-sale-weight" class="text-lg font-bold text-white">0 kg</p>
+                </div>
+                <div class="sm:text-right">
+                  <p class="text-[11px] text-emerald-300 uppercase font-semibold">Total Invoice Amount</p>
+                  <p id="calc-sale-total" class="text-xl font-extrabold text-emerald-400">PKR 0</p>
+                </div>
+              </div>
+
+              <div class="flex justify-end">
+                <button type="submit" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition-colors flex items-center gap-2">
+                  <i class="fa-solid fa-file-invoice-dollar"></i>
+                  Create Sale Invoice
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Sales History Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-5 border-b border-slate-100">
+              <h3 class="font-bold text-slate-900">Sales & Dispatch History</h3>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-500 text-xs uppercase font-semibold">
+                  <tr>
+                    <th class="px-5 py-3">Inv # / Date</th>
+                    <th class="px-5 py-3">Dealer</th>
+                    <th class="px-5 py-3">Item / Variety</th>
+                    <th class="px-5 py-3 text-right">Bags</th>
+                    <th class="px-5 py-3 text-right">Total Wt</th>
+                    <th class="px-5 py-3 text-right">Rate/Bag</th>
+                    <th class="px-5 py-3 text-right">Total (PKR)</th>
+                    <th class="px-5 py-3 text-center">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="table-sales" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== SECTION 5: PARTIES & KHATA ==================== -->
+        <section id="section-parties" class="hidden space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div>
+              <h3 class="font-bold text-slate-900 text-base">Parties & Khata (Ledger Accounts)</h3>
+              <p class="text-xs text-slate-500">Manage farmers, suppliers, and wholesale dealers with live payable/receivable balances.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="openPartyModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-colors flex items-center gap-2">
+                <i class="fa-solid fa-user-plus"></i>
+                Add Party
+              </button>
+              <button onclick="openPaymentModal()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors flex items-center gap-2">
+                <i class="fa-solid fa-money-bill-transfer"></i>
+                Record Payment
+              </button>
+            </div>
+          </div>
+
+          <!-- Parties Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-500 text-xs uppercase font-semibold">
+                  <tr>
+                    <th class="px-5 py-3">Party Name & Contact</th>
+                    <th class="px-5 py-3">Type</th>
+                    <th class="px-5 py-3 text-right">Total Business</th>
+                    <th class="px-5 py-3 text-right">Paid / Received</th>
+                    <th class="px-5 py-3 text-right">Current Balance</th>
+                    <th class="px-5 py-3 text-center">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="table-parties" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Recent Payments Ledger -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-5 border-b border-slate-100">
+              <h3 class="font-bold text-slate-900">Recent Payment Transactions</h3>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-500 text-xs uppercase font-semibold">
+                  <tr>
+                    <th class="px-5 py-3">Date</th>
+                    <th class="px-5 py-3">Party</th>
+                    <th class="px-5 py-3">Direction</th>
+                    <th class="px-5 py-3">Method</th>
+                    <th class="px-5 py-3">Note</th>
+                    <th class="px-5 py-3 text-right">Amount (PKR)</th>
+                  </tr>
+                </thead>
+                <tbody id="table-payments" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="section-expenses" class="hidden space-y-6">
+          <div class="rounded-2xl bg-gradient-to-r from-[#193d2b] to-[#47734a] p-6 text-white shadow-lg">
+            <p class="text-xs font-semibold uppercase tracking-[.2em] text-amber-200">Mill accounts</p>
+            <h3 class="mt-2 text-2xl font-extrabold">Track the cost of every harvest.</h3>
+            <p class="mt-2 max-w-2xl text-sm text-emerald-50/85">Record fuel, electricity, labor, repairs, packing and other running costs in PKR alongside your production and sales.</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="rice-kpi rounded-2xl border bg-white p-5"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Recorded expenses</p><p id="expense-total" class="mt-2 text-2xl font-extrabold text-slate-900">PKR 0</p></div>
+            <div class="rice-kpi rounded-2xl border bg-white p-5"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500">This month</p><p id="expense-month-total" class="mt-2 text-2xl font-extrabold text-slate-900">PKR 0</p></div>
+            <div class="rice-kpi rounded-2xl border bg-white p-5"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Expense entries</p><p id="expense-count" class="mt-2 text-2xl font-extrabold text-slate-900">0</p></div>
+          </div>
+          <div class="rounded-2xl border bg-white p-5 sm:p-6">
+            <h4 class="font-bold text-slate-900">Record a mill expense</h4>
+            <p class="mt-1 text-xs text-slate-500">Keep operating costs visible in your mill cashbook.</p>
+            <form id="form-expense" onsubmit="handleAddExpense(event)" class="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
+              <div class="lg:col-span-1">
+                <label class="mb-1.5 block text-xs font-semibold text-slate-700">Date *</label>
+                <input id="expense-date" type="date" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
+              </div>
+              <div class="lg:col-span-1">
+                <label class="mb-1.5 block text-xs font-semibold text-slate-700">Category *</label>
+                <select id="expense-category" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
+                  <option>Electricity</option><option>Fuel & Diesel</option><option>Labor & Wages</option><option>Repairs & Maintenance</option><option>Bags & Packing</option><option>Transport</option><option>Office & Admin</option><option>Other</option>
+                </select>
+              </div>
+              <div class="lg:col-span-1">
+                <label class="mb-1.5 block text-xs font-semibold text-slate-700">Amount (PKR) *</label>
+                <input id="expense-amount" type="number" min="1" step="1" required placeholder="e.g. 25000" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
+              </div>
+              <div class="lg:col-span-1">
+                <label class="mb-1.5 block text-xs font-semibold text-slate-700">Paid via *</label>
+                <select id="expense-method" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"><option>Cash</option><option>Bank Transfer</option><option>Cheque</option></select>
+              </div>
+              <div class="lg:col-span-1">
+                <label class="mb-1.5 block text-xs font-semibold text-slate-700">Details</label>
+                <input id="expense-note" type="text" placeholder="Bill or supplier" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
+              </div>
+              <button type="submit" class="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800"><i class="fa-solid fa-plus mr-1"></i>Add expense</button>
+            </form>
+          </div>
+          <div class="overflow-hidden rounded-2xl border bg-white">
+            <div class="flex items-center justify-between border-b border-slate-100 p-5">
+              <div><h4 class="font-bold text-slate-900">Expense cashbook</h4><p class="mt-1 text-xs text-slate-500">Operating costs recorded for the mill.</p></div>
+              <button onclick="exportExpensesCsv()" class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><i class="fa-solid fa-file-csv mr-1"></i>Export CSV</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-500"><tr><th class="px-5 py-3">Date / Ref</th><th class="px-5 py-3">Category</th><th class="px-5 py-3">Details</th><th class="px-5 py-3">Paid via</th><th class="px-5 py-3 text-right">Amount (PKR)</th></tr></thead>
+                <tbody id="table-expenses" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADD PARTY ==================== -->
+  <div id="modal-party" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="font-bold text-slate-900">Add New Party (Farmer / Dealer)</h3>
+        <button onclick="closeModal('modal-party')" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="handleAddParty(event)" class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name / Business Name *</label>
+          <input id="party-name" type="text" required placeholder="e.g. Ch. Akram Farms" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Party Type *</label>
+          <select id="party-type" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+            <option value="Farmer">Farmer / Supplier</option>
+            <option value="Dealer">Dealer / Buyer</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Phone Number *</label>
+          <input id="party-phone" type="text" required placeholder="0300-1234567" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Address / City *</label>
+          <input id="party-address" type="text" required placeholder="e.g. Kamoke, Gujranwala" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-party')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Save Party</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: RECORD PAYMENT ==================== -->
+  <div id="modal-payment" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="font-bold text-slate-900">Record Payment (Khata Entry)</h3>
+        <button onclick="closeModal('modal-payment')" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="handleAddPayment(event)" class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Select Party *</label>
+          <select id="pay-party" required onchange="autoSetPaymentDirection()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Direction *</label>
+            <select id="pay-direction" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+              <option value="In">Received (In)</option>
+              <option value="Out">Paid (Out)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Method *</label>
+            <select id="pay-method" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+              <option value="Cash">Cash</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+              <option value="Cheque">Cheque</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Amount (PKR) *</label>
+            <input id="pay-amount" type="number" min="1" step="1" required placeholder="e.g. 250000" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Date *</label>
+            <input id="pay-date" type="date" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Note</label>
+          <input id="pay-note" type="text" placeholder="e.g. HBL Transfer #44910" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-payment')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Save Payment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: PRINTABLE DOCUMENT ==================== -->
+  <div id="modal-print" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div id="print-modal-area" class="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between no-print">
+        <h3 class="font-bold text-slate-900">Document Preview</h3>
+        <button onclick="closeModal('modal-print')" class="text-slate-400 hover:text-slate-700 p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <div id="print-content" class="p-8 overflow-y-auto"></div>
+      <div class="px-6 py-3 border-t border-slate-200 flex justify-end gap-2 no-print">
+        <button onclick="closeModal('modal-print')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Close</button>
+        <button onclick="window.print()" class="px-5 py-2 rounded-xl text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-white">
+          <i class="fa-solid fa-print mr-1"></i> Print
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: PARTY LEDGER HISTORY ==================== -->
+  <div id="modal-ledger" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 id="ledger-party-name" class="font-bold text-slate-900 text-lg">Party Ledger</h3>
+          <p id="ledger-party-meta" class="text-xs text-slate-500"></p>
+        </div>
+        <button onclick="closeModal('modal-ledger')" class="text-slate-400 hover:text-slate-700 p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <div class="overflow-y-auto flex-1">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-50 text-slate-500 text-xs uppercase font-semibold sticky top-0">
+            <tr>
+              <th class="px-5 py-3">Date</th>
+              <th class="px-5 py-3">Reference</th>
+              <th class="px-5 py-3">Description</th>
+              <th class="px-5 py-3 text-right">Bill / Invoice</th>
+              <th class="px-5 py-3 text-right">Payment</th>
+              <th class="px-5 py-3 text-right">Running Bal</th>
+            </tr>
+          </thead>
+          <tbody id="table-ledger-body" class="divide-y divide-slate-100 tabular-nums"></tbody>
+        </table>
+      </div>
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button onclick="closeModal('modal-ledger')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-invite" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
+      <div class="border-b border-slate-100 px-6 py-5">
+        <p class="text-xs font-bold uppercase tracking-[.18em] text-emerald-700">Shared workspace</p>
+        <h3 class="mt-1 text-xl font-extrabold text-slate-900">Invite your mill team</h3>
+        <p class="mt-2 text-sm leading-5 text-slate-500">Share this code with coworkers so they can sign up and work in the same mill ledger.</p>
+      </div>
+      <div class="space-y-4 p-6">
+        <div id="invite-code-wrap" class="hidden rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+          <p class="text-[11px] font-semibold uppercase tracking-wide text-emerald-800">One-time display · share securely</p>
+          <div class="mt-2 flex items-center gap-2">
+            <code id="invite-code-value" class="min-w-0 flex-1 break-all text-lg font-extrabold tracking-wider text-emerald-950"></code>
+            <button onclick="copyInviteCode()" class="shrink-0 rounded-lg bg-white px-3 py-2 text-xs font-bold text-emerald-800 shadow-sm hover:bg-emerald-100"><i class="fa-regular fa-copy mr-1"></i>Copy</button>
+          </div>
+        </div>
+        <p id="invite-help" class="text-xs leading-5 text-slate-500">Generating another code invalidates any code you previously shared.</p>
+        <div class="flex justify-end gap-2">
+          <button onclick="closeModal('modal-invite')" class="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Close</button>
+          <button onclick="generateInviteCode()" class="rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-900"><i class="fa-solid fa-key mr-1"></i>Generate invite</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-admin-user" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
+      <div class="border-b border-slate-100 px-6 py-5">
+        <p class="text-xs font-bold uppercase tracking-[.18em] text-emerald-700">Administrator access</p>
+        <h3 class="mt-1 text-xl font-extrabold text-slate-900">Add administrator</h3>
+        <p class="mt-2 text-sm leading-5 text-slate-500">This person can sign in as an administrator. No mill invite code is needed.</p>
+      </div>
+      <form id="admin-user-form" onsubmit="handleAddAdminUser(event)" class="space-y-4 p-6">
+        <label class="block text-xs font-semibold text-slate-700">Full name
+          <input id="admin-user-name" class="auth-input mt-1.5" type="text" autocomplete="name" minlength="2" maxlength="80" required placeholder="Full name" />
+        </label>
+        <label class="block text-xs font-semibold text-slate-700">Work email
+          <input id="admin-user-email" class="auth-input mt-1.5" type="email" autocomplete="email" maxlength="254" required placeholder="admin@mill.com" />
+        </label>
+        <label class="block text-xs font-semibold text-slate-700">Initial password <span class="font-normal text-slate-400">(at least 12 characters)</span>
+          <input id="admin-user-password" class="auth-input mt-1.5" type="password" autocomplete="new-password" minlength="12" maxlength="256" required placeholder="Set a strong password" />
+        </label>
+        <p class="text-xs leading-5 text-slate-500">Share the initial password directly and securely with the new administrator.</p>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeModal('modal-admin-user')" class="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="submit" class="rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-900">Create administrator</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CONFIRM RESET DEMO DATA ==================== -->
+  <div id="modal-reset" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 text-center space-y-4">
+      <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto text-xl">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+      </div>
+      <div>
+        <h3 class="font-bold text-slate-900 text-lg">Reset Demo Data?</h3>
+        <p class="text-sm text-slate-500 mt-1">This will erase all your added records and restore the default Gujranwala sample data.</p>
+      </div>
+      <div class="flex justify-center gap-3 pt-2">
+        <button onclick="closeModal('modal-reset')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
+        <button onclick="confirmResetDemoData()" class="px-5 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white">Yes, Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== APPLICATION LOGIC ==================== -->
+  <script>
+    const STORAGE_KEY = 'grainflow_ricemill_erp_v1';
+
+    // Default realistic Pakistani sample data
+    function getDefaultData() {
+      return {
+        parties: [
+          { id: 'P-101', name: 'Ch. Akram Farms', type: 'Farmer', phone: '0300-6412233', address: 'Kamoke, Gujranwala' },
+          { id: 'P-102', name: 'Gujjar Agriculture', type: 'Farmer', phone: '0321-7459012', address: 'Nowshera Virkan' },
+          { id: 'P-103', name: 'Wattoo Grain Traders', type: 'Dealer', phone: '0301-8621144', address: 'Grain Market, Gujranwala' },
+          { id: 'P-104', name: 'Al-Madina Rice Export', type: 'Dealer', phone: '0333-4129900', address: 'Badami Bagh, Lahore' }
+        ],
+        purchases: [
+          {
+            id: 'GP-1001',
+            date: '2026-12-20',
+            partyId: 'P-101',
+            vehicle: 'GWL-4421',
+            variety: 'Basmati 1121',
+            gross: 16200,
+            tare: 6100,
+            moisture: 14.5,
+            deduction: 100,
+            net: 10100,
+            payable: 10000,
+            maunds: 250,
+            rate: 4350,
+            total: 1087500
+          },
+          {
+            id: 'GP-1002',
+            date: '2026-12-23',
+            partyId: 'P-102',
+            vehicle: 'LES-8812',
+            variety: 'Super Kernel',
+            gross: 12800,
+            tare: 4700,
+            moisture: 13.8,
+            deduction: 100,
+            net: 8100,
+            payable: 8000,
+            maunds: 200,
+            rate: 4600,
+            total: 920000
+          },
+          {
+            id: 'GP-1003',
+            date: '2026-12-27',
+            partyId: 'P-101',
+            vehicle: 'GRW-1092',
+            variety: 'IRRI-6',
+            gross: 10500,
+            tare: 4500,
+            moisture: 14.0,
+            deduction: 0,
+            net: 6000,
+            payable: 6000,
+            maunds: 150,
+            rate: 2850,
+            total: 427500
+          }
+        ],
+        milling: [
+          {
+            id: 'MB-201',
+            date: '2026-12-22',
+            variety: 'Basmati 1121',
+            paddyUsed: 6000,
+            headRice: 3180,
+            brokenRice: 660,
+            bran: 480,
+            husk: 1500
+          },
+          {
+            id: 'MB-202',
+            date: '2026-12-25',
+            variety: 'Super Kernel',
+            paddyUsed: 5000,
+            headRice: 2550,
+            brokenRice: 600,
+            bran: 400,
+            husk: 1300
+          },
+          {
+            id: 'MB-203',
+            date: '2026-12-28',
+            variety: 'IRRI-6',
+            paddyUsed: 4000,
+            headRice: 2240,
+            brokenRice: 440,
+            bran: 320,
+            husk: 920
+          }
+        ],
+        sales: [
+          {
+            id: 'INV-3001',
+            date: '2026-12-26',
+            partyId: 'P-103',
+            itemType: 'Head Rice',
+            variety: 'Basmati 1121',
+            bagSize: 50,
+            qty: 40,
+            totalWeight: 2000,
+            ratePerBag: 13800,
+            total: 552000
+          },
+          {
+            id: 'INV-3002',
+            date: '2026-12-29',
+            partyId: 'P-104',
+            itemType: 'Head Rice',
+            variety: 'Super Kernel',
+            bagSize: 25,
+            qty: 60,
+            totalWeight: 1500,
+            ratePerBag: 7400,
+            total: 444000
+          },
+          {
+            id: 'INV-3003',
+            date: '2026-12-30',
+            partyId: 'P-103',
+            itemType: 'Broken Rice',
+            variety: 'Mixed',
+            bagSize: 50,
+            qty: 10,
+            totalWeight: 500,
+            ratePerBag: 6200,
+            total: 62000
+          }
+        ],
+        payments: [
+          { id: 'PAY-1', date: '2026-12-21', partyId: 'P-101', direction: 'Out', method: 'Bank', amount: 800000, note: 'HBL Transfer #44910' },
+          { id: 'PAY-2', date: '2026-12-24', partyId: 'P-102', direction: 'Out', method: 'Cash', amount: 500000, note: 'Advance Cash Paid' },
+          { id: 'PAY-3', date: '2026-12-27', partyId: 'P-103', direction: 'In', method: 'Bank', amount: 400000, note: 'MCB Cheque Cleared' },
+          { id: 'PAY-4', date: '2026-12-30', partyId: 'P-104', direction: 'In', method: 'Bank', amount: 250000, note: 'Online Payment' }
+        ],
+        expenses: []
+      };
+    }
+
+    // Load or initialize state
+    let state = loadState();
+    let varietyChart = null;
+    let recoveryChart = null;
+    let apiConnected = false;
+    let apiSaveQueue = Promise.resolve();
+    let apiSavePending = 0;
+    let stateRevision = 0;
+    let currentUser = null;
+    let authSetupRequired = false;
+    let authMode = 'login';
+    let authLoginRole = 'admin';
+    let inviteCodeToShare = '';
+    let statePollTimer = null;
+
+    function setDatabaseStatus(label, tone = 'green') {
+      const status = document.getElementById('database-status');
+      if (!status) return;
+      const color = tone === 'green' ? 'bg-emerald-500' : 'bg-amber-500';
+      status.innerHTML = `<span class="w-2 h-2 rounded-full ${color} ${tone === 'green' ? 'animate-pulse' : ''}"></span>${label}`;
+    }
+
+    async function apiRequest(path, options = {}) {
+      const response = await fetch(path, {
+        ...options,
+        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
+      });
+      if (!response.ok) {
+        let detail = `Request failed (${response.status})`;
+        try {
+          const body = await response.json();
+          if (body.error) detail = body.error;
+        } catch {
+          // Keep the HTTP status message when the server does not return JSON.
+        }
+        const error = new Error(detail);
+        error.status = response.status;
+        throw error;
+      }
+      return response.json();
+    }
+
+    function setAuthMessage(message, type = 'error') {
+      const box = document.getElementById('auth-message');
+      box.textContent = message;
+      box.classList.remove('hidden', 'border-rose-200', 'bg-rose-50', 'text-rose-800', 'border-emerald-200', 'bg-emerald-50', 'text-emerald-800');
+      box.classList.add(type === 'success' ? 'border-emerald-200' : 'border-rose-200', type === 'success' ? 'bg-emerald-50' : 'bg-rose-50', type === 'success' ? 'text-emerald-800' : 'text-rose-800');
+    }
+
+    function clearAuthMessage() {
+      const box = document.getElementById('auth-message');
+      box.textContent = '';
+      box.classList.add('hidden');
+    }
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      const signingUp = mode === 'signup';
+      const resettingPassword = mode === 'admin-reset';
+      const showingLogin = !signingUp && !resettingPassword;
+      updateLoginRoleButtons();
+      document.getElementById('auth-login-form').classList.toggle('hidden', !showingLogin);
+      document.getElementById('auth-role-switch').classList.toggle('hidden', !showingLogin || authSetupRequired);
+      document.getElementById('admin-forgot-wrap').classList.toggle('hidden', !showingLogin || authSetupRequired || authLoginRole !== 'admin');
+      document.getElementById('auth-signup-form').classList.toggle('hidden', !signingUp);
+      document.getElementById('auth-admin-reset-form').classList.toggle('hidden', !resettingPassword);
+      document.getElementById('auth-admin-create-help').classList.toggle('hidden', !signingUp || authSetupRequired);
+      document.getElementById('auth-heading').textContent = signingUp
+        ? (authSetupRequired ? 'Create your mill workspace' : 'Join your mill team')
+        : resettingPassword
+          ? 'Reset administrator password'
+          : authLoginRole === 'admin' ? 'Administrator sign in' : 'Employee sign in';
+      document.getElementById('auth-description').textContent = signingUp
+        ? (authSetupRequired ? 'Set up the mill account. You’ll be the administrator and can invite your team.' : 'Enter the invite code from your mill administrator to join the shared workspace.')
+        : resettingPassword
+          ? 'Enter the one-time code generated from the mill server and choose a new password. Codes expire after 15 minutes.'
+          : authLoginRole === 'admin'
+            ? 'Sign in to manage your mill workspace and team.'
+            : 'Sign in to continue working with your mill team.';
+      document.getElementById('auth-mill-name-wrap').classList.toggle('hidden', !authSetupRequired);
+      document.getElementById('auth-invite-wrap').classList.toggle('hidden', authSetupRequired);
+      document.getElementById('auth-invite-code').required = !authSetupRequired;
+      document.getElementById('auth-mill-name').required = authSetupRequired;
+      document.getElementById('auth-toggle-wrap').classList.toggle('hidden', authSetupRequired || resettingPassword);
+      document.getElementById('auth-toggle-copy').textContent = signingUp ? 'Already have an account?' : 'Need access to this mill?';
+      document.getElementById('auth-toggle-button').textContent = signingUp ? 'Sign in' : 'Create account';
+      clearAuthMessage();
+    }
+
+    function setLoginRole(role) {
+      if (!['admin', 'member'].includes(role)) return;
+      authLoginRole = role;
+      updateLoginRoleButtons();
+      if (authMode === 'login') setAuthMode('login');
+    }
+
+    function updateLoginRoleButtons() {
+      for (const [buttonId, buttonRole] of [['admin-login-choice', 'admin'], ['employee-login-choice', 'member']]) {
+        const button = document.getElementById(buttonId);
+        const selected = authLoginRole === buttonRole;
+        button.setAttribute('aria-pressed', String(selected));
+        button.classList.toggle('border-emerald-900', selected);
+        button.classList.toggle('bg-emerald-900', selected);
+        button.classList.toggle('text-white', selected);
+        button.classList.toggle('border-slate-200', !selected);
+        button.classList.toggle('bg-white', !selected);
+        button.classList.toggle('text-slate-600', !selected);
+      }
+    }
+
+    function toggleAuthMode() {
+      setAuthMode(authMode === 'login' ? 'signup' : 'login');
+    }
+
+    async function initializeAuth() {
+      if (location.protocol !== 'http:' && location.protocol !== 'https:') {
+        setAuthMode('login');
+        setAuthMessage('Start the local server with “node server.mjs”, then open http://127.0.0.1:8000 to sign in.');
+        return;
+      }
+      try {
+        const status = await apiRequest('/api/auth/status');
+        authSetupRequired = status.setupRequired;
+        setAuthMode(authSetupRequired ? 'signup' : 'login');
+        if (authSetupRequired) return;
+        const session = await apiRequest('/api/auth/me');
+        if (session.user) await enterApplication(session.user);
+      } catch (error) {
+        setAuthMode('login');
+        setAuthMessage(`Could not connect to the GrainFlow server: ${error.message}. Make sure “node server.mjs” is running.`);
+      }
+    }
+
+    async function handleLogin(event) {
+      event.preventDefault();
+      const button = event.submitter;
+      if (button) button.disabled = true;
+      try {
+        const result = await apiRequest('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({
+            email: document.getElementById('auth-login-email').value,
+            password: document.getElementById('auth-login-password').value,
+            role: authLoginRole
+          })
+        });
+        await enterApplication(result.user);
+      } catch (error) {
+        setAuthMessage(error.message);
+      } finally {
+        if (button) button.disabled = false;
+      }
+    }
+
+    async function handleAdminPasswordReset(event) {
+      event.preventDefault();
+      const button = event.submitter;
+      if (button) button.disabled = true;
+      const email = document.getElementById('auth-reset-email').value;
+      try {
+        await apiRequest('/api/auth/admin-password-reset', {
+          method: 'POST',
+          body: JSON.stringify({
+            email,
+            token: document.getElementById('auth-reset-code').value.trim(),
+            password: document.getElementById('auth-reset-password').value
+          })
+        });
+        document.getElementById('auth-reset-code').value = '';
+        document.getElementById('auth-reset-password').value = '';
+        document.getElementById('auth-login-email').value = email;
+        setLoginRole('admin');
+        setAuthMode('login');
+        setAuthMessage('Administrator password updated. Sign in with the new password.', 'success');
+      } catch (error) {
+        setAuthMessage(error.message);
+      } finally {
+        if (button) button.disabled = false;
+      }
+    }
+
+    async function handleSignup(event) {
+      event.preventDefault();
+      const button = event.submitter;
+      if (button) button.disabled = true;
+      try {
+        const result = await apiRequest('/api/auth/signup', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: document.getElementById('auth-signup-name').value,
+            email: document.getElementById('auth-signup-email').value,
+            password: document.getElementById('auth-signup-password').value,
+            millName: document.getElementById('auth-mill-name').value,
+            inviteCode: document.getElementById('auth-invite-code').value
+          })
+        });
+        await enterApplication(result.user);
+      } catch (error) {
+        setAuthMessage(error.message);
+      } finally {
+        if (button) button.disabled = false;
+      }
+    }
+
+    async function enterApplication(user) {
+      currentUser = user;
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      document.getElementById('sidebar-mill-name').textContent = user.millName;
+      document.getElementById('dashboard-mill-caption').textContent = `${user.millName} · Gujranwala`;
+      document.getElementById('current-user-name').textContent = user.name;
+      document.getElementById('current-user-initials').textContent = user.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+      document.getElementById('team-invite-button').classList.toggle('hidden', user.role !== 'admin');
+      document.getElementById('team-admin-button').classList.toggle('hidden', user.role !== 'admin');
+      document.getElementById('reset-demo-button').classList.toggle('hidden', user.role !== 'admin');
+      await initializeDatabase();
+      if (!statePollTimer) statePollTimer = setInterval(refreshSharedState, 5000);
+    }
+
+    async function logout() {
+      await apiSaveQueue.catch(() => {});
+      if (statePollTimer) {
+        clearInterval(statePollTimer);
+        statePollTimer = null;
+      }
+      try {
+        await apiRequest('/api/auth/logout', { method: 'POST', body: '{}' });
+      } catch (error) {
+        console.error('Sign-out request failed:', error);
+      }
+      currentUser = null;
+      apiConnected = false;
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+      document.getElementById('auth-login-password').value = '';
+      document.getElementById('auth-signup-password').value = '';
+      await initializeAuth();
+    }
+
+    function openTeamInvite() {
+      if (!currentUser || currentUser.role !== 'admin') return;
+      document.getElementById('invite-code-wrap').classList.add('hidden');
+      document.getElementById('invite-code-value').textContent = '';
+      document.getElementById('invite-help').textContent = 'Generating another code invalidates any code you previously shared.';
+      openModal('modal-invite');
+    }
+
+    function openAdminUserModal() {
+      if (!currentUser || currentUser.role !== 'admin') return;
+      document.getElementById('admin-user-form').reset();
+      openModal('modal-admin-user');
+    }
+
+    async function handleAddAdminUser(event) {
+      event.preventDefault();
+      if (!currentUser || currentUser.role !== 'admin') return;
+      const button = event.submitter;
+      if (button) button.disabled = true;
+      try {
+        const result = await apiRequest('/api/auth/admin/users', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: document.getElementById('admin-user-name').value,
+            email: document.getElementById('admin-user-email').value,
+            password: document.getElementById('admin-user-password').value
+          })
+        });
+        closeModal('modal-admin-user');
+        document.getElementById('admin-user-form').reset();
+        showToast(`${result.user.name} has been added as an administrator.`, 'success');
+      } catch (error) {
+        showToast(error.message, 'error');
+      } finally {
+        if (button) button.disabled = false;
+      }
+    }
+
+    function displayInviteCode(code) {
+      inviteCodeToShare = code;
+      document.getElementById('invite-code-value').textContent = code;
+      document.getElementById('invite-code-wrap').classList.remove('hidden');
+    }
+
+    async function generateInviteCode() {
+      try {
+        const result = await apiRequest('/api/auth/invite', { method: 'POST', body: '{}' });
+        displayInviteCode(result.inviteCode);
+        document.getElementById('invite-help').textContent = 'This code can be used by coworkers to join this shared mill. Generating another one invalidates this code.';
+      } catch (error) {
+        showToast(error.message, 'error');
+      }
+    }
+
+    async function copyInviteCode() {
+      if (!inviteCodeToShare) return;
+      try {
+        await navigator.clipboard.writeText(inviteCodeToShare);
+        showToast('Invite code copied');
+      } catch (error) {
+        console.error('Could not copy invite code:', error);
+        showToast('Copy is unavailable; select and copy the code', 'error');
+      }
+    }
+
+    function openDatabase() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) {
+          reject(new Error('IndexedDB is not supported'));
+          return;
+        }
+        const request = indexedDB.open('grainflow_erp_db', 1);
+        request.onupgradeneeded = () => {
+          const db = request.result;
+          if (!db.objectStoreNames.contains('app')) {
+            db.createObjectStore('app');
+          }
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    async function readDatabase() {
+      const db = await openDatabase();
+      return new Promise((resolve, reject) => {
+        const transaction = db.transaction('app', 'readonly');
+        const request = transaction.objectStore('app').get('erp_state');
+        request.onsuccess = () => resolve(request.result || null);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    async function writeDatabase() {
+      try {
+        const db = await openDatabase();
+        await new Promise((resolve, reject) => {
+          const transaction = db.transaction('app', 'readwrite');
+          transaction.objectStore('app').put(JSON.parse(JSON.stringify(state)), 'erp_state');
+          transaction.oncomplete = () => resolve();
+          transaction.onerror = () => reject(transaction.error);
+        });
+        if (!apiConnected) setDatabaseStatus('Local database');
+      } catch (error) {
+        console.error('Failed to save IndexedDB:', error);
+        if (!apiConnected) setDatabaseStatus('Local save failed', 'amber');
+      }
+    }
+
+    async function initializeDatabase() {
+      let localState = null;
+      try {
+        localState = await readDatabase();
+      } catch (error) {
+        console.error('Failed to read IndexedDB:', error);
+      }
+      const result = await apiRequest('/api/state');
+      stateRevision = Number(result.revision || 0);
+      if (result.state) {
+        state = result.state;
+      } else {
+        if (localState) state = localState;
+        const seeded = await putStateToServer(normalizeState(state), stateRevision);
+        stateRevision = seeded.revision;
+      }
+      apiConnected = true;
+      state = normalizeState(state);
+      setDatabaseStatus('SQLite connected');
+      persistLocalState();
+      populatePartyDropdowns();
+      renderAll();
+    }
+
+    function normalizeState(data) {
+      const defaults = getDefaultData();
+      return {
+        ...defaults,
+        ...(data || {}),
+        parties: Array.isArray(data?.parties) ? data.parties : defaults.parties,
+        purchases: Array.isArray(data?.purchases) ? data.purchases : defaults.purchases,
+        milling: Array.isArray(data?.milling) ? data.milling : defaults.milling,
+        sales: Array.isArray(data?.sales) ? data.sales : defaults.sales,
+        payments: Array.isArray(data?.payments) ? data.payments : defaults.payments,
+        expenses: Array.isArray(data?.expenses) ? data.expenses : []
+      };
+    }
+
+    function mergeSharedStates(remoteData, localData) {
+      const remote = normalizeState(remoteData);
+      const local = normalizeState(localData);
+      const merged = { ...remote, ...local };
+      ['parties', 'purchases', 'milling', 'sales', 'payments', 'expenses'].forEach(collection => {
+        const records = new Map();
+        remote[collection].forEach(record => records.set(record.id || JSON.stringify(record), record));
+        local[collection].forEach(record => records.set(record.id || JSON.stringify(record), record));
+        merged[collection] = Array.from(records.values());
+      });
+      return merged;
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {
+        console.error('Failed to read localStorage:', e);
+      }
+      const initial = getDefaultData();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
+      return initial;
+    }
+
+    function persistLocalState() {
+      state = normalizeState(state);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('Failed to save localStorage:', e);
+      }
+      writeDatabase();
+    }
+
+    async function putStateToServer(snapshot, revision) {
+      const response = await fetch('/api/state', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ state: snapshot, revision })
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        const error = new Error(result.error || `Request failed (${response.status})`);
+        error.status = response.status;
+        error.payload = result;
+        throw error;
+      }
+      return result;
+    }
+
+    async function syncStateSnapshot(snapshot) {
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          const result = await putStateToServer(snapshot, stateRevision);
+          stateRevision = result.revision;
+          setDatabaseStatus('SQLite connected');
+          return;
+        } catch (error) {
+          if (error.status !== 409 || !error.payload.state) throw error;
+          snapshot = mergeSharedStates(error.payload.state, snapshot);
+          state = mergeSharedStates(error.payload.state, state);
+          stateRevision = error.payload.revision;
+          persistLocalState();
+          if (attempt === 2) {
+            renderAll();
+            throw new Error('Another user is saving changes. Your records are kept locally; retry when the team finishes.');
+          }
+        }
+      }
+    }
+
+    function saveState() {
+      state = normalizeState(state);
+      persistLocalState();
+      if (!apiConnected) return;
+      const snapshot = JSON.parse(JSON.stringify(state));
+      apiSavePending += 1;
+      apiSaveQueue = apiSaveQueue.catch(() => {}).then(() => syncStateSnapshot(snapshot)).catch(error => {
+        console.error('Failed to sync mill data with SQLite:', error);
+        setDatabaseStatus('Sync needs attention', 'amber');
+        showToast(error.message || 'Could not sync changes with the mill database', 'error');
+      }).finally(() => {
+        apiSavePending -= 1;
+      });
+    }
+
+    async function refreshSharedState() {
+      if (!currentUser || apiSavePending > 0) return;
+      try {
+        const result = await apiRequest('/api/state');
+        if (result.revision > stateRevision && result.state) {
+          state = normalizeState(result.state);
+          stateRevision = result.revision;
+          persistLocalState();
+          populatePartyDropdowns();
+          renderAll();
+          setDatabaseStatus('SQLite connected');
+          showToast('Mill records synced from your team');
+        }
+      } catch (error) {
+        if (error.status === 401) {
+          showToast('Your session expired. Please sign in again.', 'error');
+          await logout();
+        } else {
+          console.error('Could not refresh shared mill state:', error);
+          setDatabaseStatus('Sync needs attention', 'amber');
+        }
+      }
+    }
+
+    // Formatting Helpers
+    const fmtNum = (n) => Number(n || 0).toLocaleString('en-PK');
+    const fmtPKR = (n) => 'PKR ' + Math.round(Number(n || 0)).toLocaleString('en-PK');
+    const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+    const createRecordId = (prefix) => {
+      const randomPart = window.crypto && window.crypto.randomUUID
+        ? window.crypto.randomUUID().slice(0, 8)
+        : Math.random().toString(36).slice(2, 10);
+      return `${prefix}-${Date.now().toString(36).toUpperCase()}-${randomPart.toUpperCase()}`;
+    };
+    const getPartyName = (id) => (state.parties.find(p => p.id === id)?.name || 'Unknown Party');
+    const getParty = (id) => state.parties.find(p => p.id === id);
+
+    // Toast notification helper
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const bg = type === 'success' ? 'bg-slate-900 border-emerald-500 text-white' : 'bg-rose-600 border-rose-400 text-white';
+      const icon = type === 'success' ? 'fa-circle-check text-emerald-400' : 'fa-circle-exclamation text-white';
+      el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border-l-4 shadow-lg text-sm font-medium ${bg} transition-all duration-300`;
+      el.innerHTML = `<i class="fa-solid ${icon}"></i><span>${msg}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateX(20px)';
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    }
+
+    // Navigation
+    const pageMeta = {
+      dashboard: { title: 'Dashboard Overview', subtitle: 'Real-time overview of paddy procurement, milling yield, and khata balances' },
+      inward: { title: 'Inward Paddy (Gate Pass)', subtitle: 'Weighbridge entry, automatic maund calculation, and printable gate passes' },
+      milling: { title: 'Milling Batches (Production)', subtitle: 'Track paddy input, rice recovery rates, and by-product yields' },
+      sales: { title: 'Sales & Outward Gate Pass', subtitle: 'Manage dealer dispatches, bag weights, and printable sales invoices' },
+      parties: { title: 'Parties & Khata (Ledger)', subtitle: 'Farmers, dealers, payment entries, and live account balances' },
+      expenses: { title: 'Mill Expenses', subtitle: 'Fuel, power, labor, repairs, packing and operating costs' }
+    };
+
+    function navigateTo(section) {
+      document.querySelectorAll('main > section').forEach(sec => sec.classList.add('hidden'));
+      document.getElementById(`section-${section}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.dataset.nav === section) {
+          btn.className = 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all bg-emerald-600 text-white shadow-sm shadow-emerald-900/40';
+        } else {
+          btn.className = 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800 hover:text-white';
+        }
+      });
+
+      document.getElementById('page-title').textContent = pageMeta[section].title;
+      document.getElementById('page-subtitle').textContent = pageMeta[section].subtitle;
+
+      // Close mobile sidebar if open
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      if (!sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+
+      renderAll();
+    }
+
+    function toggleSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      sidebar.classList.toggle('-translate-x-full');
+      backdrop.classList.toggle('hidden');
+    }
+
+    // Modal Helpers
+    function openModal(id) {
+      const m = document.getElementById(id);
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function openPartyModal() { openModal('modal-party'); }
+    function openPaymentModal(preselectId = '') {
+      populatePartyDropdowns();
+      if (preselectId) {
+        document.getElementById('pay-party').value = preselectId;
+      }
+      autoSetPaymentDirection();
+      document.getElementById('pay-date').value = new Date().toISOString().split('T')[0];
+      openModal('modal-payment');
+    }
+    function openResetConfirmModal() { openModal('modal-reset'); }
+
+    function confirmResetDemoData() {
+      state = getDefaultData();
+      saveState();
+      closeModal('modal-reset');
+      renderAll();
+      showToast('Demo data restored to the Gujranwala sample dataset');
+    }
+
+    // Populate Party Dropdowns
+    function populatePartyDropdowns() {
+      const farmers = state.parties.filter(p => p.type === 'Farmer');
+      const dealers = state.parties.filter(p => p.type === 'Dealer');
+
+      const inwardSelect = document.getElementById('inward-party');
+      inwardSelect.innerHTML = farmers.map(p => `<option value="${p.id}">${p.name} (${p.address})</option>`).join('');
+
+      const saleSelect = document.getElementById('sale-party');
+      saleSelect.innerHTML = dealers.map(p => `<option value="${p.id}">${p.name} (${p.address})</option>`).join('');
+
+      const paySelect = document.getElementById('pay-party');
+      paySelect.innerHTML = state.parties.map(p => `<option value="${p.id}">${p.name} [${p.type}]</option>`).join('');
+    }
+
+    function autoSetPaymentDirection() {
+      const pId = document.getElementById('pay-party').value;
+      const party = getParty(pId);
+      if (!party) return;
+      document.getElementById('pay-direction').value = party.type === 'Dealer' ? 'In' : 'Out';
+    }
+
+    // Real-time Calculations
+    function calcInwardTotals() {
+      const gross = parseFloat(document.getElementById('inward-gross').value) || 0;
+      const tare = parseFloat(document.getElementById('inward-tare').value) || 0;
+      const cutPct = parseFloat(document.getElementById('inward-deduction').value) || 0;
+      const rate = parseFloat(document.getElementById('inward-rate').value) || 0;
+
+      const net = Math.max(0, gross - tare);
+      const deductionKg = Math.round(net * (cutPct / 100));
+      const payable = Math.max(0, net - deductionKg);
+      const maunds = payable / 40;
+      const total = maunds * rate;
+
+      document.getElementById('calc-inward-net').textContent = `${fmtNum(net)} kg`;
+      document.getElementById('calc-inward-deduct-kg').textContent = `${fmtNum(deductionKg)} kg`;
+      document.getElementById('calc-inward-payable').textContent = `${fmtNum(payable)} kg`;
+      document.getElementById('calc-inward-maunds').textContent = maunds.toFixed(2);
+      document.getElementById('calc-inward-total').textContent = fmtPKR(total);
+    }
+
+    function calcMillingTotals() {
+      const input = parseFloat(document.getElementById('mill-input').value) || 0;
+      const head = parseFloat(document.getElementById('mill-head').value) || 0;
+      const broken = parseFloat(document.getElementById('mill-broken').value) || 0;
+      const bran = parseFloat(document.getElementById('mill-bran').value) || 0;
+      const husk = parseFloat(document.getElementById('mill-husk').value) || 0;
+
+      const totalOut = head + broken + bran + husk;
+      const recPct = input > 0 ? (head / input) * 100 : 0;
+      const yieldPct = input > 0 ? (totalOut / input) * 100 : 0;
+
+      document.getElementById('calc-mill-total').textContent = `${fmtNum(totalOut)} kg`;
+      document.getElementById('calc-mill-recovery').textContent = `${recPct.toFixed(1)}%`;
+      document.getElementById('calc-mill-yield').textContent = `${yieldPct.toFixed(1)}%`;
+    }
+
+    function calcSaleTotals() {
+      const bagSize = parseFloat(document.getElementById('sale-bagsize').value) || 0;
+      const qty = parseFloat(document.getElementById('sale-qty').value) || 0;
+      const rate = parseFloat(document.getElementById('sale-rate').value) || 0;
+
+      const weight = bagSize * qty;
+      const total = qty * rate;
+
+      document.getElementById('calc-sale-weight').textContent = `${fmtNum(weight)} kg`;
+      document.getElementById('calc-sale-total').textContent = fmtPKR(total);
+    }
+
+    // Form Submit Handlers
+    function handleAddInward(e) {
+      e.preventDefault();
+      const gross = parseFloat(document.getElementById('inward-gross').value) || 0;
+      const tare = parseFloat(document.getElementById('inward-tare').value) || 0;
+      if (gross <= tare) {
+        showToast('Gross weight must be greater than Tare weight', 'error');
+        return;
+      }
+      const cutPct = parseFloat(document.getElementById('inward-deduction').value) || 0;
+      const rate = parseFloat(document.getElementById('inward-rate').value) || 0;
+      const net = gross - tare;
+      const deduction = Math.round(net * (cutPct / 100));
+      const payable = Math.max(0, net - deduction);
+      const maunds = payable / 40;
+
+      const entry = {
+        id: createRecordId('GP'),
+        date: document.getElementById('inward-date').value,
+        partyId: document.getElementById('inward-party').value,
+        vehicle: document.getElementById('inward-vehicle').value.toUpperCase(),
+        variety: document.getElementById('inward-variety').value,
+        gross, tare,
+        moisture: parseFloat(document.getElementById('inward-moisture').value) || 0,
+        deduction, net, payable, maunds, rate,
+        total: Math.round(maunds * rate)
+      };
+
+      state.purchases.unshift(entry);
+      saveState();
+      e.target.reset();
+      document.getElementById('inward-date').value = new Date().toISOString().split('T')[0];
+      document.getElementById('inward-moisture').value = '14.0';
+      document.getElementById('inward-deduction').value = '0';
+      calcInwardTotals();
+      renderAll();
+      showToast(`Gate Pass ${entry.id} saved!`);
+    }
+
+    function handleAddMilling(e) {
+      e.preventDefault();
+      const variety = document.getElementById('mill-variety').value;
+      const paddyUsed = parseFloat(document.getElementById('mill-input').value) || 0;
+      const purchased = state.purchases.filter(x => x.variety === variety).reduce((sum, x) => sum + x.payable, 0);
+      const alreadyUsed = state.milling.filter(x => x.variety === variety).reduce((sum, x) => sum + x.paddyUsed, 0);
+      const availablePaddy = Math.max(0, purchased - alreadyUsed);
+      if (paddyUsed > availablePaddy) {
+        showToast(`Only ${fmtNum(availablePaddy)} kg of ${variety} paddy is available`, 'error');
+        return;
+      }
+      const entry = {
+        id: createRecordId('MB'),
+        date: document.getElementById('mill-date').value,
+        variety,
+        paddyUsed,
+        headRice: parseFloat(document.getElementById('mill-head').value) || 0,
+        brokenRice: parseFloat(document.getElementById('mill-broken').value) || 0,
+        bran: parseFloat(document.getElementById('mill-bran').value) || 0,
+        husk: parseFloat(document.getElementById('mill-husk').value) || 0
+      };
+      const totalOutput = entry.headRice + entry.brokenRice + entry.bran + entry.husk;
+      if (totalOutput > entry.paddyUsed) {
+        showToast('Total rice and by-product output cannot exceed paddy input', 'error');
+        return;
+      }
+      state.milling.unshift(entry);
+      saveState();
+      e.target.reset();
+      document.getElementById('mill-date').value = new Date().toISOString().split('T')[0];
+      calcMillingTotals();
+      renderAll();
+      showToast(`Milling batch ${entry.id} recorded!`);
+    }
+
+    function handleAddSale(e) {
+      e.preventDefault();
+      const bagSize = parseFloat(document.getElementById('sale-bagsize').value) || 50;
+      const qty = parseFloat(document.getElementById('sale-qty').value) || 0;
+      const ratePerBag = parseFloat(document.getElementById('sale-rate').value) || 0;
+      const itemType = document.getElementById('sale-item').value;
+      const variety = document.getElementById('sale-variety').value;
+      const totalWeight = bagSize * qty;
+      const byProductFields = { 'Broken Rice': 'brokenRice', 'Rice Bran': 'bran', Husk: 'husk' };
+      const outputField = itemType === 'Head Rice' ? 'headRice' : byProductFields[itemType];
+      const trackByVariety = itemType === 'Head Rice';
+      const matchesInventory = record => !trackByVariety || variety === 'Mixed' || record.variety === variety;
+      const produced = state.milling.filter(matchesInventory).reduce((sum, x) => sum + Number(x[outputField] || 0), 0);
+      const sold = state.sales.filter(x => x.itemType === itemType && matchesInventory(x))
+        .reduce((sum, x) => sum + Number(x.totalWeight || 0), 0);
+
+      const available = Math.max(0, produced - sold);
+      if (totalWeight > available) {
+        showToast(`Only ${fmtNum(available)} kg of ${itemType} is available for this selection`, 'error');
+        return;
+      }
+
+      const entry = {
+        id: createRecordId('INV'),
+        date: document.getElementById('sale-date').value,
+        partyId: document.getElementById('sale-party').value,
+        itemType,
+        variety,
+        bagSize, qty,
+        totalWeight,
+        ratePerBag,
+        total: qty * ratePerBag
+      };
+      state.sales.unshift(entry);
+      saveState();
+      e.target.reset();
+      document.getElementById('sale-date').value = new Date().toISOString().split('T')[0];
+      calcSaleTotals();
+      renderAll();
+      showToast(`Sales Invoice ${entry.id} created!`);
+    }
+
+    function handleAddParty(e) {
+      e.preventDefault();
+      const entry = {
+        id: createRecordId('P'),
+        name: document.getElementById('party-name').value.trim(),
+        type: document.getElementById('party-type').value,
+        phone: document.getElementById('party-phone').value.trim(),
+        address: document.getElementById('party-address').value.trim()
+      };
+      state.parties.push(entry);
+      saveState();
+      e.target.reset();
+      closeModal('modal-party');
+      renderAll();
+      showToast(`${entry.name} added to Parties!`);
+    }
+
+    function handleAddPayment(e) {
+      e.preventDefault();
+      const entry = {
+        id: createRecordId('PAY'),
+        date: document.getElementById('pay-date').value,
+        partyId: document.getElementById('pay-party').value,
+        direction: document.getElementById('pay-direction').value,
+        method: document.getElementById('pay-method').value,
+        amount: parseFloat(document.getElementById('pay-amount').value) || 0,
+        note: document.getElementById('pay-note').value.trim() || 'Khata Settlement'
+      };
+      state.payments.unshift(entry);
+      saveState();
+      e.target.reset();
+      closeModal('modal-payment');
+      renderAll();
+      showToast(`Payment of ${fmtPKR(entry.amount)} recorded!`);
+    }
+
+    function handleAddExpense(e) {
+      e.preventDefault();
+      const amount = Number(document.getElementById('expense-amount').value);
+      if (!Number.isFinite(amount) || amount <= 0) {
+        showToast('Enter an expense amount greater than zero', 'error');
+        return;
+      }
+      const entry = {
+        id: createRecordId('EXP'),
+        date: document.getElementById('expense-date').value,
+        category: document.getElementById('expense-category').value,
+        amount,
+        method: document.getElementById('expense-method').value,
+        note: document.getElementById('expense-note').value.trim()
+      };
+      state.expenses.unshift(entry);
+      saveState();
+      e.target.reset();
+      document.getElementById('expense-date').value = new Date().toISOString().slice(0, 10);
+      renderAll();
+      showToast(`${entry.category} expense of ${fmtPKR(entry.amount)} recorded`);
+    }
+
+    function downloadFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function exportBackup() {
+      downloadFile(`grainflow-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(state, null, 2), 'application/json');
+      showToast('Mill data backup downloaded');
+    }
+
+    function exportExpensesCsv() {
+      const rows = [['Reference', 'Date', 'Category', 'Details', 'Paid via', 'Amount PKR']];
+      state.expenses.forEach(item => rows.push([item.id, item.date, item.category, item.note || '', item.method, item.amount]));
+      const csv = rows.map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+      downloadFile(`mill-expenses-${new Date().toISOString().slice(0, 10)}.csv`, csv, 'text/csv;charset=utf-8');
+    }
+
+    // Printable Modals
+    function printGatePass(id) {
+      const p = state.purchases.find(x => x.id === id);
+      if (!p) return;
+      const farmer = getParty(p.partyId);
+      document.getElementById('print-content').innerHTML = `
+        <div class="border-b-2 border-slate-900 pb-4 mb-5 flex justify-between items-start">
+          <div>
+            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">AL-REHMAN RICE MILLS</h2>
+            <p class="text-xs text-slate-500">GT Road Industrial Estate, Gujranwala, Pakistan</p>
+            <p class="text-xs font-semibold text-emerald-700 mt-1">INWARD PADDY GATE PASS & WEIGHBRIDGE SLIP</p>
+          </div>
+          <div class="text-right">
+            <p class="text-sm font-bold text-slate-900">${p.id}</p>
+            <p class="text-xs text-slate-500">Date: ${p.date}</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4 text-sm mb-6 bg-slate-50 p-4 rounded-xl">
+          <div><span class="text-slate-500 block text-xs">Farmer / Supplier</span><strong>${farmer?.name || 'N/A'}</strong><p class="text-xs text-slate-500">${farmer?.phone || ''}</p></div>
+          <div><span class="text-slate-500 block text-xs">Vehicle & Variety</span><strong>${p.vehicle}</strong><p class="text-xs text-slate-600">${p.variety} (Moisture: ${p.moisture}%)</p></div>
+        </div>
+        <table class="w-full text-sm border-collapse mb-6">
+          <tbody>
+            <tr class="border-b border-slate-200"><td class="py-2 text-slate-600">Gross Weight</td><td class="py-2 text-right font-semibold">${fmtNum(p.gross)} kg</td></tr>
+            <tr class="border-b border-slate-200"><td class="py-2 text-slate-600">Tare Weight (Empty Truck)</td><td class="py-2 text-right font-semibold">${fmtNum(p.tare)} kg</td></tr>
+            <tr class="border-b border-slate-200"><td class="py-2 text-slate-600">Net Weight</td><td class="py-2 text-right font-semibold">${fmtNum(p.net)} kg</td></tr>
+            <tr class="border-b border-slate-200"><td class="py-2 text-slate-600">Deduction / Cut</td><td class="py-2 text-right text-rose-600 font-semibold">- ${fmtNum(p.deduction)} kg</td></tr>
+            <tr class="border-b-2 border-slate-900"><td class="py-2 font-bold text-slate-900">Payable Weight (${p.maunds.toFixed(2)} Maunds)</td><td class="py-2 text-right font-bold text-slate-900">${fmtNum(p.payable)} kg</td></tr>
+            <tr><td class="py-3 text-slate-600">Rate per Maund (40kg)</td><td class="py-3 text-right font-semibold">${fmtPKR(p.rate)}</td></tr>
+            <tr class="bg-emerald-50"><td class="p-3 font-bold text-emerald-900 text-base">TOTAL PAYABLE AMOUNT</td><td class="p-3 text-right font-extrabold text-emerald-700 text-lg">${fmtPKR(p.total)}</td></tr>
+          </tbody>
+        </table>
+        <div class="grid grid-cols-2 gap-8 pt-8 text-xs text-slate-500 text-center">
+          <div class="border-t border-slate-300 pt-2">Weighbridge Operator</div>
+          <div class="border-t border-slate-300 pt-2">Farmer / Driver Signature</div>
+        </div>
+      `;
+      openModal('modal-print');
+    }
+
+    function printSalesInvoice(id) {
+      const sale = state.sales.find(x => x.id === id);
+      if (!sale) return;
+      const dealer = getParty(sale.partyId);
+      document.getElementById('print-content').innerHTML = `
+        <div class="border-b-2 border-slate-900 pb-4 mb-5 flex justify-between items-start">
+          <div>
+            <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">AL-REHMAN RICE MILLS</h2>
+            <p class="text-xs text-slate-500">GT Road Industrial Estate, Gujranwala, Pakistan</p>
+            <p class="text-xs font-semibold text-emerald-700 mt-1">SALES INVOICE & OUTWARD GATE PASS</p>
+          </div>
+          <div class="text-right">
+            <p class="text-sm font-bold text-slate-900">${sale.id}</p>
+            <p class="text-xs text-slate-500">Date: ${sale.date}</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4 text-sm mb-6 bg-slate-50 p-4 rounded-xl">
+          <div><span class="text-slate-500 block text-xs">Sold To / Dealer</span><strong>${dealer?.name || 'N/A'}</strong><p class="text-xs text-slate-500">${dealer?.phone || ''}</p></div>
+          <div><span class="text-slate-500 block text-xs">Item / Variety</span><strong>${sale.itemType}</strong><p class="text-xs text-slate-600">${sale.variety}</p></div>
+        </div>
+        <table class="w-full text-sm border-collapse mb-6">
+          <tbody>
+            <tr class="border-b border-slate-200"><td class="py-2 text-slate-600">Bag Size</td><td class="py-2 text-right font-semibold">${fmtNum(sale.bagSize)} kg</td></tr>
+            <tr class="border-b border-slate-200"><td class="py-2 text-slate-600">Number of Bags</td><td class="py-2 text-right font-semibold">${fmtNum(sale.qty)}</td></tr>
+            <tr class="border-b-2 border-slate-900"><td class="py-2 font-bold text-slate-900">Total Dispatched Weight</td><td class="py-2 text-right font-bold">${fmtNum(sale.totalWeight)} kg</td></tr>
+            <tr><td class="py-3 text-slate-600">Rate per Bag</td><td class="py-3 text-right font-semibold">${fmtPKR(sale.ratePerBag)}</td></tr>
+            <tr class="bg-emerald-50"><td class="p-3 font-bold text-emerald-900 text-base">TOTAL INVOICE AMOUNT</td><td class="p-3 text-right font-extrabold text-emerald-700 text-lg">${fmtPKR(sale.total)}</td></tr>
+          </tbody>
+        </table>
+        <div class="grid grid-cols-2 gap-8 pt-8 text-xs text-slate-500 text-center">
+          <div class="border-t border-slate-300 pt-2">Authorized Signature</div>
+          <div class="border-t border-slate-300 pt-2">Receiver / Driver Signature</div>
+        </div>
+      `;
+      openModal('modal-print');
+    }
+
+    function openPartyLedger(partyId) {
+      const party = getParty(partyId);
+      if (!party) return;
+      document.getElementById('ledger-party-name').textContent = `${party.name} — Khata Ledger`;
+      document.getElementById('ledger-party-meta').textContent = `${party.type} • ${party.phone} • ${party.address}`;
+
+      const txns = [];
+      if (party.type === 'Farmer') {
+        state.purchases.filter(x => x.partyId === partyId).forEach(x => {
+          txns.push({ date: x.date, ref: x.id, desc: `Paddy ${x.variety} (${fmtNum(x.payable)} kg)`, debit: x.total, credit: 0 });
+        });
+        state.payments.filter(x => x.partyId === partyId && x.direction === 'Out').forEach(x => {
+          txns.push({ date: x.date, ref: x.id, desc: `${x.method} Paid — ${x.note}`, debit: 0, credit: x.amount });
+        });
+      } else {
+        state.sales.filter(x => x.partyId === partyId).forEach(x => {
+          txns.push({ date: x.date, ref: x.id, desc: `${x.itemType} ${x.variety} (${x.qty} bags)`, debit: x.total, credit: 0 });
+        });
+        state.payments.filter(x => x.partyId === partyId && x.direction === 'In').forEach(x => {
+          txns.push({ date: x.date, ref: x.id, desc: `${x.method} Received — ${x.note}`, debit: 0, credit: x.amount });
+        });
+      }
+
+      txns.sort((a, b) => a.date.localeCompare(b.date));
+      let running = 0;
+      const body = document.getElementById('table-ledger-body');
+      if (txns.length === 0) {
+        body.innerHTML = `<tr><td colspan="6" class="px-5 py-8 text-center text-slate-400">No transactions recorded yet for this party.</td></tr>`;
+      } else {
+        body.innerHTML = txns.map(t => {
+          running += (t.debit - t.credit);
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="px-5 py-3 text-slate-500 whitespace-nowrap">${t.date}</td>
+              <td class="px-5 py-3 font-semibold text-slate-800 whitespace-nowrap">${t.ref}</td>
+              <td class="px-5 py-3 text-slate-700">${t.desc}</td>
+              <td class="px-5 py-3 text-right text-slate-900 font-medium">${t.debit > 0 ? fmtPKR(t.debit) : '—'}</td>
+              <td class="px-5 py-3 text-right text-emerald-700 font-medium">${t.credit > 0 ? fmtPKR(t.credit) : '—'}</td>
+              <td class="px-5 py-3 text-right font-bold ${running > 0 ? 'text-slate-900' : 'text-emerald-600'}">${fmtPKR(running)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+      openModal('modal-ledger');
+    }
+
+    function renderCharts() {
+      const varietyCanvas = document.getElementById('chart-variety-stock');
+      const recoveryCanvas = document.getElementById('chart-monthly-recovery');
+      if (!varietyCanvas || !recoveryCanvas || typeof Chart === 'undefined') return;
+
+      const varieties = ['Basmati 1121', 'Super Kernel', 'IRRI-6', 'Kainat'];
+      const rawStocks = varieties.map(v => {
+        const bought = state.purchases.filter(x => x.variety === v).reduce((s, x) => s + x.payable, 0);
+        const milled = state.milling.filter(x => x.variety === v).reduce((s, x) => s + x.paddyUsed, 0);
+        return Math.max(0, bought - milled);
+      });
+
+      if (varietyChart) varietyChart.destroy();
+      varietyChart = new Chart(varietyCanvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: varieties,
+          datasets: [{
+            label: 'Raw Paddy Stock (kg)',
+            data: rawStocks,
+            backgroundColor: ['#059669', '#047857', '#d97706', '#2563eb'],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+
+      const batchLabels = state.milling.slice().reverse().map(m => m.id + ' (' + m.date.slice(5) + ')');
+      const batchRec = state.milling.slice().reverse().map(m => m.paddyUsed > 0 ? Number(((m.headRice / m.paddyUsed) * 100).toFixed(1)) : 0);
+
+      if (recoveryChart) recoveryChart.destroy();
+      recoveryChart = new Chart(recoveryCanvas.getContext('2d'), {
+        type: 'line',
+        data: {
+          labels: batchLabels,
+          datasets: [{
+            label: 'Head Rice Recovery %',
+            data: batchRec,
+            borderColor: '#059669',
+            backgroundColor: 'rgba(5, 150, 105, 0.12)',
+            fill: true,
+            tension: 0.35,
+            pointRadius: 5,
+            pointBackgroundColor: '#047857'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { min: 0, max: 100 } }
+        }
+      });
+    }
+
+    // Main Render Function
+    function renderAll() {
+      populatePartyDropdowns();
+
+      // Calculate Balances
+      let totalReceivables = 0;
+      let totalPayables = 0;
+
+      const partyBalances = state.parties.map(p => {
+        if (p.type === 'Farmer') {
+          const totalBiz = state.purchases.filter(x => x.partyId === p.id).reduce((sum, x) => sum + x.total, 0);
+          const paid = state.payments.filter(x => x.partyId === p.id && x.direction === 'Out').reduce((sum, x) => sum + x.amount, 0);
+          const balance = totalBiz - paid;
+          if (balance > 0) totalPayables += balance;
+          return { ...p, totalBiz, paid, balance };
+        } else {
+          const totalBiz = state.sales.filter(x => x.partyId === p.id).reduce((sum, x) => sum + x.total, 0);
+          const received = state.payments.filter(x => x.partyId === p.id && x.direction === 'In').reduce((sum, x) => sum + x.amount, 0);
+          const balance = totalBiz - received;
+          if (balance > 0) totalReceivables += balance;
+          return { ...p, totalBiz, paid: received, balance };
+        }
+      });
+
+      // KPIs
+      const totalPaddyKg = state.purchases.reduce((sum, x) => sum + x.payable, 0);
+      const totalPaddyMilled = state.milling.reduce((sum, x) => sum + x.paddyUsed, 0);
+      const rawPaddyStockKg = Math.max(0, totalPaddyKg - totalPaddyMilled);
+      const totalHeadRiceKg = state.milling.reduce((sum, x) => sum + x.headRice, 0);
+      const totalHeadSoldKg = state.sales.filter(x => x.itemType === 'Head Rice').reduce((sum, x) => sum + x.totalWeight, 0);
+      const finishedRiceStockKg = Math.max(0, totalHeadRiceKg - totalHeadSoldKg);
+      const avgRecovery = totalPaddyMilled > 0 ? (totalHeadRiceKg / totalPaddyMilled) * 100 : 0;
+      const totalExpenses = state.expenses.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+
+      document.getElementById('kpi-paddy-kg').textContent = `${fmtNum(rawPaddyStockKg)} kg`;
+      document.getElementById('kpi-paddy-maund').textContent = `${(rawPaddyStockKg / 40).toFixed(1)} Maunds (40kg)`;
+      document.getElementById('kpi-rice-kg').textContent = `${fmtNum(finishedRiceStockKg)} kg`;
+      document.getElementById('kpi-rice-maund').textContent = `${Math.floor(finishedRiceStockKg / 50)} Bags (50kg eq.)`;
+      document.getElementById('kpi-recovery').textContent = `${avgRecovery.toFixed(1)}%`;
+      if (document.getElementById('kpi-receivables')) {
+        document.getElementById('kpi-receivables').textContent = fmtPKR(totalReceivables);
+      }
+      if (document.getElementById('kpi-payables')) {
+        document.getElementById('kpi-payables').textContent = fmtPKR(totalPayables);
+      }
+      document.getElementById('kpi-expenses').textContent = fmtPKR(totalExpenses);
+
+      // Variety Breakdown
+      const varieties = ['Basmati 1121', 'Super Kernel', 'IRRI-6', 'Kainat'];
+      document.getElementById('dashboard-variety-breakdown').innerHTML = varieties.map(v => {
+        const bought = state.purchases.filter(x => x.variety === v).reduce((s, x) => s + x.payable, 0);
+        const milled = state.milling.filter(x => x.variety === v).reduce((s, x) => s + x.paddyUsed, 0);
+        const rawStock = Math.max(0, bought - milled);
+        const headOut = state.milling.filter(x => x.variety === v).reduce((s, x) => s + x.headRice, 0);
+        const headSold = state.sales.filter(x => x.itemType === 'Head Rice' && x.variety === v).reduce((s, x) => s + x.totalWeight, 0);
+        const riceStock = Math.max(0, headOut - headSold);
+        const pct = bought > 0 ? Math.min(100, Math.round((rawStock / bought) * 100)) : 0;
+        return `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="flex justify-between items-center text-sm mb-1.5">
+              <span class="font-bold text-slate-800">${v}</span>
+              <span class="text-xs text-slate-500">Raw: <strong class="text-amber-700">${fmtNum(rawStock)} kg</strong> | Rice: <strong class="text-emerald-700">${fmtNum(riceStock)} kg</strong></span>
+            </div>
+            <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+              <div class="h-full bg-emerald-500 rounded-full" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // By-products Breakdown
+      const byProducts = [
+        { label: 'Head Rice', kg: Math.max(0, state.milling.reduce((s, x) => s + x.headRice, 0) - state.sales.filter(x => x.itemType === 'Head Rice').reduce((s, x) => s + x.totalWeight, 0)), color: 'emerald' },
+        { label: 'Broken Rice (Tota)', kg: Math.max(0, state.milling.reduce((s, x) => s + x.brokenRice, 0) - state.sales.filter(x => x.itemType === 'Broken Rice').reduce((s, x) => s + x.totalWeight, 0)), color: 'amber' },
+        { label: 'Rice Bran (Polish)', kg: Math.max(0, state.milling.reduce((s, x) => s + x.bran, 0) - state.sales.filter(x => x.itemType === 'Rice Bran').reduce((s, x) => s + x.totalWeight, 0)), color: 'blue' },
+        { label: 'Husk (Phak)', kg: Math.max(0, state.milling.reduce((s, x) => s + x.husk, 0) - state.sales.filter(x => x.itemType === 'Husk').reduce((s, x) => s + x.totalWeight, 0)), color: 'slate' }
+      ];
+      document.getElementById('dashboard-byproduct-breakdown').innerHTML = byProducts.map(bp => `
+        <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70">
+          <p class="text-xs font-semibold text-slate-500">${bp.label}</p>
+          <p class="text-lg font-extrabold text-slate-900 mt-1">${fmtNum(bp.kg)} kg</p>
+        </div>
+      `).join('');
+
+      // Recent Activity Table
+      const activities = [
+        ...state.purchases.slice(0, 3).map(x => ({ date: x.date, type: 'Paddy Purchase', desc: `${getPartyName(x.partyId)} • ${x.variety}`, qty: `${fmtNum(x.payable)} kg`, amt: fmtPKR(x.total), badge: 'bg-amber-50 text-amber-700' })),
+        ...state.sales.slice(0, 3).map(x => ({ date: x.date, type: 'Rice Sale', desc: `${getPartyName(x.partyId)} • ${x.itemType}`, qty: `${fmtNum(x.totalWeight)} kg`, amt: fmtPKR(x.total), badge: 'bg-emerald-50 text-emerald-700' })),
+        ...state.milling.slice(0, 2).map(x => ({ date: x.date, type: 'Milling Batch', desc: `${x.variety} (${x.id})`, qty: `${fmtNum(x.paddyUsed)} kg used`, amt: `${(x.paddyUsed > 0 ? (x.headRice / x.paddyUsed) * 100 : 0).toFixed(1)}% Rec`, badge: 'bg-blue-50 text-blue-700' })),
+        ...state.expenses.slice(0, 2).map(x => ({ date: x.date, type: 'Mill Expense', desc: `${x.category}${x.note ? ` • ${x.note}` : ''}`, qty: x.method, amt: fmtPKR(x.amount), badge: 'bg-rose-50 text-rose-700' }))
+      ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
+
+      document.getElementById('dashboard-recent-table').innerHTML = activities.map(a => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-5 py-3 text-slate-500 whitespace-nowrap">${a.date}</td>
+          <td class="px-5 py-3 whitespace-nowrap"><span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${a.badge}">${a.type}</span></td>
+          <td class="px-5 py-3 font-medium text-slate-800">${a.desc}</td>
+          <td class="px-5 py-3 text-right text-slate-600">${a.qty}</td>
+          <td class="px-5 py-3 text-right font-semibold text-slate-900">${a.amt}</td>
+        </tr>
+      `).join('');
+
+      // Inward Table
+      document.getElementById('table-inward').innerHTML = state.purchases.map(p => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-5 py-3"><div class="font-bold text-slate-900">${p.id}</div><div class="text-xs text-slate-500">${p.date}</div></td>
+          <td class="px-5 py-3 font-medium text-slate-800">${getPartyName(p.partyId)}</td>
+          <td class="px-5 py-3"><div class="font-medium text-slate-700">${p.vehicle}</div><div class="text-xs text-slate-500">${p.variety}</div></td>
+          <td class="px-5 py-3 text-right text-slate-600">${fmtNum(p.net)} / <strong class="text-slate-900">${fmtNum(p.payable)}</strong></td>
+          <td class="px-5 py-3 text-right font-medium">${p.maunds.toFixed(2)}</td>
+          <td class="px-5 py-3 text-right text-slate-600">${fmtNum(p.rate)}</td>
+          <td class="px-5 py-3 text-right font-bold text-emerald-700">${fmtPKR(p.total)}</td>
+          <td class="px-5 py-3 text-center">
+            <button onclick="printGatePass('${p.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors">
+              <i class="fa-solid fa-print mr-1"></i> Print
+            </button>
+          </td>
+        </tr>
+      `).join('');
+
+      // Milling Table
+      document.getElementById('table-milling').innerHTML = state.milling.map(m => {
+        const totalOut = m.headRice + m.brokenRice + m.bran + m.husk;
+        const rec = m.paddyUsed > 0 ? (m.headRice / m.paddyUsed) * 100 : 0;
+        const yld = m.paddyUsed > 0 ? (totalOut / m.paddyUsed) * 100 : 0;
+        const recBadge = rec >= 62
+          ? 'bg-emerald-100 text-emerald-800'
+          : rec >= 55
+            ? 'bg-amber-100 text-amber-800'
+            : 'bg-rose-100 text-rose-800';
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-5 py-3"><div class="font-bold text-slate-900">${m.id}</div><div class="text-xs text-slate-500">${m.date}</div></td>
+            <td class="px-5 py-3 font-medium text-slate-800">${m.variety}</td>
+            <td class="px-5 py-3 text-right text-slate-600">${fmtNum(m.paddyUsed)} kg</td>
+            <td class="px-5 py-3 text-right font-bold text-emerald-700">${fmtNum(m.headRice)} kg</td>
+            <td class="px-5 py-3 text-right text-slate-600">${fmtNum(m.brokenRice)} kg</td>
+            <td class="px-5 py-3 text-right text-slate-500">${fmtNum(m.bran)} / ${fmtNum(m.husk)}</td>
+            <td class="px-5 py-3 text-right"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${recBadge}">${rec.toFixed(1)}%</span></td>
+            <td class="px-5 py-3 text-right font-semibold text-blue-700">${yld.toFixed(1)}%</td>
+          </tr>
+        `;
+      }).join('');
+
+      // Sales Table
+      document.getElementById('table-sales').innerHTML = state.sales.map(s => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-5 py-3"><div class="font-bold text-slate-900">${s.id}</div><div class="text-xs text-slate-500">${s.date}</div></td>
+          <td class="px-5 py-3 font-medium text-slate-800">${getPartyName(s.partyId)}</td>
+          <td class="px-5 py-3"><div class="font-medium text-slate-800">${s.itemType}</div><div class="text-xs text-slate-500">${s.variety} (${s.bagSize}kg)</div></td>
+          <td class="px-5 py-3 text-right font-medium">${s.qty}</td>
+          <td class="px-5 py-3 text-right text-slate-600">${fmtNum(s.totalWeight)} kg</td>
+          <td class="px-5 py-3 text-right text-slate-600">${fmtNum(s.ratePerBag)}</td>
+          <td class="px-5 py-3 text-right font-bold text-emerald-700">${fmtPKR(s.total)}</td>
+          <td class="px-5 py-3 text-center">
+            <button onclick="printSalesInvoice('${s.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors">
+              <i class="fa-solid fa-print mr-1"></i> Invoice
+            </button>
+          </td>
+        </tr>
+      `).join('');
+
+      // Parties Table
+      document.getElementById('table-parties').innerHTML = partyBalances.map(p => {
+        const isFarmer = p.type === 'Farmer';
+        const roundedBalance = Math.round(p.balance);
+        const balColor = roundedBalance > 0
+          ? (isFarmer ? 'text-rose-600' : 'text-emerald-700')
+          : roundedBalance < 0 ? 'text-amber-700' : 'text-slate-500';
+        const balLabel = roundedBalance > 0
+          ? (isFarmer ? 'Payable' : 'Receivable')
+          : roundedBalance < 0 ? (isFarmer ? 'Advance paid' : 'Advance received') : 'Settled';
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-5 py-3">
+              <button onclick="openPartyLedger('${p.id}')" class="text-left group">
+                <div class="font-bold text-slate-900 group-hover:text-emerald-700 transition-colors">${p.name}</div>
+                <div class="text-xs text-slate-500">${p.phone} • ${p.address}</div>
+              </button>
+            </td>
+            <td class="px-5 py-3"><span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${isFarmer ? 'bg-amber-50 text-amber-700' : 'bg-blue-50 text-blue-700'}">${p.type}</span></td>
+            <td class="px-5 py-3 text-right font-medium text-slate-700">${fmtPKR(p.totalBiz)}</td>
+            <td class="px-5 py-3 text-right text-slate-600">${fmtPKR(p.paid)}</td>
+            <td class="px-5 py-3 text-right"><div class="font-bold ${balColor}">${fmtPKR(Math.abs(p.balance))}</div><div class="text-[11px] text-slate-400">${balLabel}</div></td>
+            <td class="px-5 py-3 text-center whitespace-nowrap space-x-1">
+              <button onclick="openPartyLedger('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors">
+                Ledger
+              </button>
+              <button onclick="openPaymentModal('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition-colors">
+                Pay / Rec
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      // Payments Table
+      document.getElementById('table-payments').innerHTML = state.payments.map(pay => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-5 py-3 text-slate-500">${pay.date}</td>
+          <td class="px-5 py-3 font-medium text-slate-800">${getPartyName(pay.partyId)}</td>
+          <td class="px-5 py-3"><span class="px-2 py-0.5 rounded-full text-xs font-semibold ${pay.direction === 'In' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">${pay.direction === 'In' ? 'Received (In)' : 'Paid (Out)'}</span></td>
+          <td class="px-5 py-3 text-slate-600">${pay.method}</td>
+          <td class="px-5 py-3 text-slate-500">${pay.note}</td>
+          <td class="px-5 py-3 text-right font-bold text-slate-900">${fmtPKR(pay.amount)}</td>
+        </tr>
+      `).join('');
+
+      const monthKey = new Date().toISOString().slice(0, 7);
+      const monthlyExpenses = state.expenses.filter(item => item.date && item.date.slice(0, 7) === monthKey)
+        .reduce((sum, item) => sum + Number(item.amount || 0), 0);
+      document.getElementById('expense-total').textContent = fmtPKR(totalExpenses);
+      document.getElementById('expense-month-total').textContent = fmtPKR(monthlyExpenses);
+      document.getElementById('expense-count').textContent = fmtNum(state.expenses.length);
+      document.getElementById('table-expenses').innerHTML = state.expenses.length ? state.expenses.map(item => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-5 py-3"><div class="font-bold text-slate-900">${escapeHtml(item.id)}</div><div class="text-xs text-slate-500">${escapeHtml(item.date)}</div></td>
+          <td class="px-5 py-3"><span class="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">${escapeHtml(item.category)}</span></td>
+          <td class="px-5 py-3 text-slate-600">${escapeHtml(item.note || '—')}</td>
+          <td class="px-5 py-3 text-slate-600">${escapeHtml(item.method)}</td>
+          <td class="px-5 py-3 text-right font-bold text-slate-900">${fmtPKR(item.amount)}</td>
+        </tr>
+      `).join('') : '<tr><td colspan="5" class="px-5 py-10 text-center text-sm text-slate-400">No expenses recorded. Add the first mill cost above.</td></tr>';
+
+      renderCharts();
+    }
+
+    // Initialize on load
+    window.addEventListener('DOMContentLoaded', () => {
+      const today = new Date().toISOString().split('T')[0];
+      document.getElementById('inward-date').value = today;
+      document.getElementById('mill-date').value = today;
+      document.getElementById('sale-date').value = today;
+      document.getElementById('expense-date').value = today;
+      initializeAuth();
+    });
+  </script>
+  </div>
+</body>
+</html>

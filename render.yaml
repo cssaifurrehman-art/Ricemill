@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: grainflow-rice-mill
+    runtime: node
+    plan: 0.5c-512mb
+    region: singapore
+    buildCommand: npm ci --ignore-scripts --no-audit --no-fund
+    startCommand: npm start
+    healthCheckPath: /api/health
+    disk:
+      name: grainflow-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: GRAINFLOW_DB_PATH
+        value: /var/data/grainflow.sqlite3
+      - key: TRUST_PROXY
+        value: "1"
