@@ -1174,6 +1174,7 @@
                     <th class="px-5 py-3">Method</th>
                     <th class="px-5 py-3">Note</th>
                     <th class="px-5 py-3 text-right">Amount (PKR)</th>
+                    <th class="px-5 py-3 text-center">Action</th>
                   </tr>
                 </thead>
                 <tbody id="table-payments" class="divide-y divide-slate-100"></tbody>
@@ -1363,6 +1364,7 @@
               <th class="px-5 py-3 text-right">Bill / Invoice</th>
               <th class="px-5 py-3 text-right">Payment</th>
               <th class="px-5 py-3 text-right">Running Bal</th>
+              <th class="px-5 py-3 text-center">Action</th>
             </tr>
           </thead>
           <tbody id="table-ledger-body" class="divide-y divide-slate-100 tabular-nums"></tbody>
@@ -2558,17 +2560,17 @@
       const txns = [];
       if (party.type === 'Farmer') {
         state.purchases.filter(x => x.partyId === partyId).forEach(x => {
-          txns.push({ date: x.date, ref: x.id, desc: `Paddy ${x.variety} (${fmtNum(x.payable)} kg)`, debit: x.total, credit: 0 });
+          txns.push({ id: x.id, kind: 'purchase', date: x.date, ref: x.id, desc: `Paddy ${x.variety} (${fmtNum(x.payable)} kg)`, debit: x.total, credit: 0 });
         });
         state.payments.filter(x => x.partyId === partyId && x.direction === 'Out').forEach(x => {
-          txns.push({ date: x.date, ref: x.id, desc: `${x.method} Paid — ${x.note}`, debit: 0, credit: x.amount });
+          txns.push({ id: x.id, kind: 'payment', date: x.date, ref: x.id, desc: `${x.method} Paid — ${x.note}`, debit: 0, credit: x.amount });
         });
       } else {
         state.sales.filter(x => x.partyId === partyId).forEach(x => {
-          txns.push({ date: x.date, ref: x.id, desc: `${x.itemType} ${x.variety} (${x.qty} bags)`, debit: x.total, credit: 0 });
+          txns.push({ id: x.id, kind: 'sale', date: x.date, ref: x.id, desc: `${x.itemType} ${x.variety} (${x.qty} bags)`, debit: x.total, credit: 0 });
         });
         state.payments.filter(x => x.partyId === partyId && x.direction === 'In').forEach(x => {
-          txns.push({ date: x.date, ref: x.id, desc: `${x.method} Received — ${x.note}`, debit: 0, credit: x.amount });
+          txns.push({ id: x.id, kind: 'payment', date: x.date, ref: x.id, desc: `${x.method} Received — ${x.note}`, debit: 0, credit: x.amount });
         });
       }
 
@@ -2576,7 +2578,7 @@
       let running = 0;
       const body = document.getElementById('table-ledger-body');
       if (txns.length === 0) {
-        body.innerHTML = `<tr><td colspan="6" class="px-5 py-8 text-center text-slate-400">No transactions recorded yet for this party.</td></tr>`;
+        body.innerHTML = `<tr><td colspan="7" class="px-5 py-8 text-center text-slate-400">No transactions recorded yet for this party.</td></tr>`;
       } else {
         body.innerHTML = txns.map(t => {
           running += (t.debit - t.credit);
@@ -2588,11 +2590,57 @@
               <td class="px-5 py-3 text-right text-slate-900 font-medium">${t.debit > 0 ? fmtPKR(t.debit) : '—'}</td>
               <td class="px-5 py-3 text-right text-emerald-700 font-medium">${t.credit > 0 ? fmtPKR(t.credit) : '—'}</td>
               <td class="px-5 py-3 text-right font-bold ${running > 0 ? 'text-slate-900' : 'text-emerald-600'}">${fmtPKR(running)}</td>
+              <td class="px-5 py-3 text-center">
+                <button type="button" data-delete-khata-party="${escapeHtml(partyId)}" data-delete-khata-kind="${t.kind}" data-delete-khata-id="${escapeHtml(t.id)}" class="rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100">
+                  Delete
+                </button>
+              </td>
             </tr>
           `;
         }).join('');
       }
       openModal('modal-ledger');
+    }
+
+    function deleteParty(partyId) {
+      const party = getParty(partyId);
+      if (!party) return;
+      const linkedTransactions = [
+        ...state.purchases.filter(item => item.partyId === partyId),
+        ...state.sales.filter(item => item.partyId === partyId),
+        ...state.payments.filter(item => item.partyId === partyId)
+      ].length;
+      if (linkedTransactions > 0) {
+        showToast(`Cannot delete ${party.name}: remove its ${linkedTransactions} linked Khata transaction(s) first.`, 'error');
+        return;
+      }
+      if (!window.confirm(`Delete ${party.type.toLowerCase()} "${party.name}"? This cannot be undone.`)) return;
+      state.parties = state.parties.filter(item => item.id !== partyId);
+      saveState();
+      renderAll();
+      showToast(`${party.name} deleted.`);
+    }
+
+    function deleteKhataTransaction(partyId, kind, transactionId) {
+      const party = getParty(partyId);
+      const collection = { purchase: 'purchases', sale: 'sales', payment: 'payments' }[kind];
+      if (!party || !collection) return;
+      const transaction = state[collection].find(item => item.id === transactionId && item.partyId === partyId);
+      if (!transaction) {
+        showToast('This Khata transaction is no longer available.', 'error');
+        openPartyLedger(partyId);
+        return;
+      }
+      const label = kind === 'purchase' ? 'paddy purchase' : kind === 'sale' ? 'sale invoice' : 'payment';
+      const stockChange = kind === 'purchase'
+        ? ' and reduce recorded paddy stock'
+        : kind === 'sale' ? ' and restore rice stock' : '';
+      if (!window.confirm(`Delete this ${label} from ${party.name}'s Khata? This will update the balance${stockChange}. This cannot be undone.`)) return;
+      state[collection] = state[collection].filter(item => item.id !== transactionId);
+      saveState();
+      renderAll();
+      openPartyLedger(partyId);
+      showToast(`${label} deleted from ${party.name}'s Khata.`);
     }
 
     function getTrackedVarieties() {
@@ -2857,6 +2905,9 @@
               <button onclick="openPaymentModal('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition-colors">
                 Pay / Rec
               </button>
+              <button type="button" data-delete-party="${escapeHtml(p.id)}" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition-colors">
+                Delete
+              </button>
             </td>
           </tr>
         `;
@@ -2871,6 +2922,11 @@
           <td class="px-5 py-3 text-slate-600">${pay.method}</td>
           <td class="px-5 py-3 text-slate-500">${pay.note}</td>
           <td class="px-5 py-3 text-right font-bold text-slate-900">${fmtPKR(pay.amount)}</td>
+          <td class="px-5 py-3 text-center">
+            <button type="button" data-delete-khata-party="${escapeHtml(pay.partyId)}" data-delete-khata-kind="payment" data-delete-khata-id="${escapeHtml(pay.id)}" class="rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100">
+              Delete
+            </button>
+          </td>
         </tr>
       `).join('');
 
@@ -2906,6 +2962,22 @@
     // Initialize on load
     window.addEventListener('DOMContentLoaded', () => {
       populateVarietyOptions();
+      document.addEventListener('click', event => {
+        const target = event.target;
+        const partyButton = target.closest('[data-delete-party]');
+        if (partyButton) {
+          deleteParty(partyButton.dataset.deleteParty);
+          return;
+        }
+        const transactionButton = target.closest('[data-delete-khata-id]');
+        if (transactionButton) {
+          deleteKhataTransaction(
+            transactionButton.dataset.deleteKhataParty,
+            transactionButton.dataset.deleteKhataKind,
+            transactionButton.dataset.deleteKhataId
+          );
+        }
+      });
       const today = new Date().toISOString().split('T')[0];
       document.getElementById('inward-date').value = today;
       document.getElementById('mill-date').value = today;
