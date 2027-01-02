@@ -1197,6 +1197,19 @@
             <h3 class="mt-2 text-2xl font-extrabold">Mill Team</h3>
             <p class="mt-2 max-w-2xl text-sm text-emerald-50/85">See the administrators and employees connected to this mill. A member is online when their account has been active in the last two minutes.</p>
           </div>
+          <div id="owner-approval-panel" class="hidden rounded-2xl border border-amber-200 bg-white p-5 shadow-sm">
+            <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h4 class="font-bold text-slate-900">New mill approvals</h4>
+                <p id="owner-push-status" class="mt-1 text-xs text-slate-500">Enable alerts here to register this laptop browser. Only it can receive notifications and approve mill requests.</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button id="owner-enable-push" type="button" onclick="enableOwnerPush()" class="rounded-xl bg-emerald-800 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-900"><i class="fa-solid fa-bell mr-1"></i>Enable laptop alerts</button>
+                <button type="button" onclick="refreshOwnerRequests()" class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><i class="fa-solid fa-rotate mr-1"></i>Refresh requests</button>
+              </div>
+            </div>
+            <div id="owner-mill-requests" class="space-y-3"></div>
+          </div>
           <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -1856,6 +1869,13 @@
             inviteCode: (authSetupRequired || authSignupIntent === 'create') ? '' : document.getElementById('auth-invite-code').value
           })
         });
+        if (result.approvalRequired) {
+          const message = result.pushSent === 'sent'
+            ? 'Mill request submitted. The owner was notified on the registered laptop; you can sign in once approved.'
+            : 'Mill request submitted and awaiting owner approval. The owner should check the approval inbox.';
+          setAuthMessage(message, 'success');
+          return;
+        }
         await enterApplication(result.user);
       } catch (error) {
         setAuthMessage(error.message);
@@ -1875,10 +1895,16 @@
       document.getElementById('team-invite-button').classList.toggle('hidden', user.role !== 'admin');
       document.getElementById('team-admin-button').classList.toggle('hidden', user.role !== 'admin');
       document.getElementById('reset-demo-button').classList.toggle('hidden', user.role !== 'admin');
+      document.getElementById('owner-approval-panel').classList.toggle('hidden', !user.isOwner);
       await initializeDatabase();
       await refreshTeamMembers();
+      if (user.isOwner) await refreshOwnerRequests();
       if (!statePollTimer) statePollTimer = setInterval(refreshSharedState, 5000);
-      if (!teamRefreshTimer) teamRefreshTimer = setInterval(refreshTeamMembers, 30000);
+      if (!teamRefreshTimer) teamRefreshTimer = setInterval(() => {
+        refreshTeamMembers();
+        if (currentUser?.isOwner) refreshOwnerRequests();
+      }, 30000);
+      if (new URLSearchParams(location.search).has('owner-requests')) navigateTo('team');
     }
 
     async function logout() {
@@ -1955,6 +1981,96 @@
         teamMembers = [];
         document.getElementById('team-summary').textContent = 'Team status is unavailable.';
         document.getElementById('team-members').innerHTML = `<p class="text-sm text-rose-600">${escapeHtml(error.message || 'Unable to load team members.')}</p>`;
+      }
+    }
+
+    async function refreshOwnerRequests() {
+      if (!currentUser?.isOwner) return;
+      try {
+        const result = await apiRequest('/api/owner/mill-requests');
+        const requests = Array.isArray(result.requests) ? result.requests : [];
+        const list = document.getElementById('owner-mill-requests');
+        if (!requests.length) {
+          list.innerHTML = '<p class="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No mill creation requests are waiting for approval.</p>';
+          return;
+        }
+        list.innerHTML = requests.map(request => `
+          <div class="flex flex-col gap-3 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center">
+            <div class="min-w-0 flex-1">
+              <p class="font-bold text-slate-900">${escapeHtml(request.mill_name)}</p>
+              <p class="mt-1 text-xs text-slate-600">${escapeHtml(request.requester_name)} · ${escapeHtml(request.requester_email)}</p>
+              <p class="mt-1 text-[11px] text-slate-400">Requested ${escapeHtml(new Date(request.created_at).toLocaleString())}</p>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" data-mill-request-action="approve" data-mill-request-id="${escapeHtml(request.id)}" class="rounded-lg bg-emerald-800 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-900">Approve</button>
+              <button type="button" data-mill-request-action="reject" data-mill-request-id="${escapeHtml(request.id)}" class="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50">Reject</button>
+            </div>
+          </div>
+        `).join('');
+        list.querySelectorAll('[data-mill-request-action]').forEach(button => {
+          button.addEventListener('click', () => reviewOwnerMillRequest(
+            button.dataset.millRequestId,
+            button.dataset.millRequestAction,
+            button
+          ));
+        });
+      } catch (error) {
+        console.error('Unable to load owner mill requests:', error);
+        document.getElementById('owner-mill-requests').innerHTML = `<p class="text-sm text-rose-600">${escapeHtml(error.message || 'Unable to load mill requests.')}</p>`;
+      }
+    }
+
+    function decodeApplicationServerKey(value) {
+      const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
+      const raw = atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '='));
+      return Uint8Array.from(raw, character => character.charCodeAt(0));
+    }
+
+    async function enableOwnerPush() {
+      if (!currentUser?.isOwner) return;
+      const status = document.getElementById('owner-push-status');
+      try {
+        if (!window.isSecureContext || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+          throw new Error('This browser does not support laptop push notifications. Open the deployed HTTPS site in a supported browser.');
+        }
+        const permission = await Notification.requestPermission();
+        if (permission !== 'granted') throw new Error('Allow notifications for GrainFlow in your browser to receive approval alerts.');
+        await apiRequest('/api/owner/register-device', { method: 'POST', body: '{}' });
+        await refreshOwnerRequests();
+        const key = await apiRequest('/api/owner/push-key');
+        const registration = await navigator.serviceWorker.register('/sw.js');
+        const subscription = await registration.pushManager.getSubscription()
+          || await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: decodeApplicationServerKey(key.publicKey)
+          });
+        await apiRequest('/api/owner/push-subscription', {
+          method: 'POST',
+          body: JSON.stringify({ subscription: subscription.toJSON() })
+        });
+        status.textContent = 'Laptop notifications are enabled for this browser.';
+        showToast('Laptop notifications enabled.', 'success');
+      } catch (error) {
+        status.textContent = error.message || 'Could not enable laptop notifications.';
+        showToast(status.textContent, 'error');
+      }
+    }
+
+    async function reviewOwnerMillRequest(requestId, action, button) {
+      if (!currentUser?.isOwner || !['approve', 'reject'].includes(action)) return;
+      const verb = action === 'approve' ? 'approve' : 'reject';
+      if (!confirm(`Are you sure you want to ${verb} this mill creation request?`)) return;
+      button.disabled = true;
+      try {
+        await apiRequest(`/api/owner/mill-requests/${encodeURIComponent(requestId)}/${action}`, {
+          method: 'POST',
+          body: '{}'
+        });
+        showToast(action === 'approve' ? 'Mill request approved.' : 'Mill request rejected.', 'success');
+        await refreshOwnerRequests();
+      } catch (error) {
+        showToast(error.message || 'Could not review this request.', 'error');
+        if (button.isConnected) button.disabled = false;
       }
     }
 

@@ -4,7 +4,13 @@ GrainFlow is a rice-mill operations and accounts app. It includes paddy inward/w
 
 ## Multiple independent mill workspaces
 
-Each mill has its own account, users, invite code, and application data. A mill administrator can create a new mill workspace from the account screen, or invite employees to join the existing workspace. Mill state is stored separately by `mill_id` in both SQLite and deployed PostgreSQL databases, so records from one mill are not shared with another mill.
+Each mill has its own account, users, invite code, and application data. Mill administrators can invite employees to their workspace. Mill state is stored separately by `mill_id` in both SQLite and deployed PostgreSQL databases, so records from one mill are not shared with another mill.
+
+Creating a mill after the first owner workspace submits an approval request instead of creating it immediately. Only the configured `GRAINFLOW_OWNER_EMAIL` account can approve or reject requests. By default, this is `saifurrehman6948@gmail.com`.
+
+### Owner laptop notifications
+
+The owner can register one browser for push alerts from **Mill Team → Enable laptop alerts**. Browser permission must be granted on the laptop. The first registered browser is bound as the owner device; only that browser receives notifications and can view or approve requests. Set `GRAINFLOW_VAPID_PUBLIC_KEY` and `GRAINFLOW_VAPID_PRIVATE_KEY` in the Vercel project's Production environment variables before enabling alerts. Generate a key pair with `npx web-push generate-vapid-keys`; copy the public and private values into those variables and keep the private key secret. Redeploy after setting them. The approval inbox remains available on the registered device even if push delivery is unavailable.
 
 ## Run locally with SQLite
 

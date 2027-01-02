@@ -1,4 +1,5 @@
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
+import * as webpush from 'web-push';
 import { ensureSchema, getPool } from '../lib/neon-db.mjs';
 
 const maxBodyBytes = 4 * 1024 * 1024;
@@ -7,6 +8,41 @@ const collections = ['parties', 'purchases', 'milling', 'sales', 'payments', 'ex
 const authFailures = new Map();
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const normalizeEmail = value => String(value || '').trim().toLowerCase();
+const ownerEmail = normalizeEmail(process.env.GRAINFLOW_OWNER_EMAIL || 'saifurrehman6948@gmail.com');
+
+function isOwner(user) {
+  return normalizeEmail(user?.email) === ownerEmail;
+}
+
+function configureWebPush() {
+  const publicKey = process.env.GRAINFLOW_VAPID_PUBLIC_KEY;
+  const privateKey = process.env.GRAINFLOW_VAPID_PRIVATE_KEY;
+  if (!publicKey || !privateKey) {
+    throw new Error('Laptop notifications are not configured. Set the VAPID public and private keys in the deployment environment.');
+  }
+  webpush.setVapidDetails(`mailto:${ownerEmail}`, publicKey, privateKey);
+}
+
+function ownerDeviceToken(request) {
+  const cookie = (request.headers.get('cookie') || '')
+    .split(';')
+    .map(value => value.trim())
+    .find(value => value.startsWith('grainflow_owner_device='));
+  return cookie ? cookie.slice('grainflow_owner_device='.length) : '';
+}
+
+function ownerDeviceCookie(token, request) {
+  const secure = new URL(request.url).protocol === 'https:'
+    || request.headers.get('x-forwarded-proto') === 'https';
+  return `grainflow_owner_device=${token}; HttpOnly; SameSite=Strict; Path=/api/owner; Max-Age=31536000${secure ? '; Secure' : ''}`;
+}
+
+function matchesOwnerDevice(token, tokenHash) {
+  if (!token || !tokenHash) return false;
+  const actual = Buffer.from(sha256(token), 'hex');
+  const expected = Buffer.from(tokenHash, 'hex');
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
 
 function json(payload, status = 200, headers = {}) {
   return Response.json(payload, {
@@ -104,7 +140,8 @@ function publicUser(user) {
     email: user.email,
     role: user.role,
     millId: Number(user.mill_id),
-    millName: user.mill_name
+    millName: user.mill_name,
+    isOwner: isOwner(user)
   };
 }
 
@@ -169,6 +206,39 @@ async function signup(request, database, address) {
         recordAuthFailure(address);
         return json({ error: 'Enter a valid mill or company name.' }, 400);
       }
+      const userCount = Number((await client.query('SELECT COUNT(*) AS count FROM users')).rows[0].count);
+      if (userCount > 0) {
+        await client.query('LOCK TABLE mill_creation_requests IN SHARE ROW EXCLUSIVE MODE');
+        const pending = (await client.query(
+          "SELECT id FROM mill_creation_requests WHERE requester_email = $1 AND status = 'pending'",
+          [email]
+        )).rows[0];
+        if (pending) {
+          await client.query('ROLLBACK');
+          inTransaction = false;
+          return json({ error: 'A mill creation request for this email is already awaiting approval.' }, 409);
+        }
+        const requestId = randomUUID();
+        await client.query(`
+          INSERT INTO mill_creation_requests
+            (id, mill_name, requester_name, requester_email, password_hash)
+          VALUES ($1, $2, $3, $4, $5)
+        `, [requestId, millName, name, email, hashPassword(password)]);
+        await client.query('COMMIT');
+        inTransaction = false;
+        authFailures.delete(address);
+        const pushStatus = await notifyOwnerOfMillRequest(requestId, database);
+        return json({
+          approvalRequired: true,
+          pushSent: pushStatus,
+          message: 'Your request was sent to the GrainFlow owner. You can sign in after it is approved.'
+        }, 202);
+      }
+      if (email !== ownerEmail) {
+        await client.query('ROLLBACK');
+        inTransaction = false;
+        return json({ error: 'The service owner must create the initial owner account before new mills can request access.' }, 403);
+      }
       const initialInviteHash = sha256(randomBytes(32).toString('base64url'));
       const millResult = await client.query(
         'INSERT INTO mills (name, invite_hash) VALUES ($1, $2) RETURNING id, name',
@@ -208,7 +278,7 @@ async function signup(request, database, address) {
     inTransaction = false;
     authFailures.delete(address);
     return json({
-      user: { id: Number(userId), name, email, role, millId: Number(mill.id), millName: mill.name }
+      user: { id: Number(userId), name, email, role, millId: Number(mill.id), millName: mill.name, isOwner: isOwner({ email }) }
     }, 201, { 'Set-Cookie': sessionCookie(token, request) });
   } catch (error) {
     if (inTransaction) {
@@ -367,6 +437,183 @@ async function inviteTeam(request, database) {
   const inviteCode = randomBytes(8).toString('base64url').toUpperCase();
   await database.query('UPDATE mills SET invite_hash = $1 WHERE id = $2', [sha256(inviteCode), user.mill_id]);
   return json({ inviteCode });
+}
+
+async function notifyOwnerOfMillRequest(requestId, database) {
+  try {
+    const registered = (await database.query(
+      'SELECT subscription FROM owner_push_subscription WHERE id = 1'
+    )).rows[0];
+    if (!registered) return 'not_registered';
+    configureWebPush();
+    await webpush.sendNotification(registered.subscription, JSON.stringify({
+      title: 'New mill approval request',
+      body: 'A new mill creation request needs your review.',
+      url: '/?owner-requests=1'
+    }));
+    return 'sent';
+  } catch (error) {
+    if (error.statusCode === 404 || error.statusCode === 410) {
+      try {
+        await database.query('DELETE FROM owner_push_subscription WHERE id = 1');
+      } catch (deleteError) {
+        console.error('Unable to remove expired owner push subscription:', deleteError);
+      }
+    }
+    console.error('Unable to deliver owner mill-request notification:', error);
+    return 'failed';
+  }
+}
+
+async function ownerSession(request, database, requireRegisteredDevice = false) {
+  const user = await getSession(request, database);
+  if (!user) return { response: json({ error: 'Sign in to continue.' }, 401) };
+  if (!isOwner(user)) return { response: json({ error: 'Only the configured GrainFlow owner can manage mill approvals.' }, 403) };
+  if (requireRegisteredDevice) {
+    const device = (await database.query(
+      'SELECT token_hash FROM owner_approval_device WHERE id = 1'
+    )).rows[0];
+    if (!device || !matchesOwnerDevice(ownerDeviceToken(request), device.token_hash)) {
+      return { response: json({ error: 'Mill approvals are available only from the registered owner laptop browser.' }, 403) };
+    }
+  }
+  return { user };
+}
+
+async function registerOwnerDevice(request, database) {
+  const owner = await ownerSession(request, database);
+  if (owner.response) return owner.response;
+  const client = await database.connect();
+  let inTransaction = false;
+  let newDeviceToken = '';
+  try {
+    await client.query('BEGIN');
+    inTransaction = true;
+    await client.query('LOCK TABLE owner_approval_device IN SHARE ROW EXCLUSIVE MODE');
+    const device = (await client.query(
+      'SELECT token_hash FROM owner_approval_device WHERE id = 1'
+    )).rows[0];
+    if (device) {
+      if (!matchesOwnerDevice(ownerDeviceToken(request), device.token_hash)) {
+        await client.query('ROLLBACK');
+        inTransaction = false;
+        return json({ error: 'An owner laptop browser is already registered. Only that browser can manage mill approvals.' }, 409);
+      }
+    } else {
+      newDeviceToken = randomBytes(32).toString('base64url');
+      await client.query(
+        'INSERT INTO owner_approval_device (id, token_hash) VALUES (1, $1)',
+        [sha256(newDeviceToken)]
+      );
+    }
+    await client.query('COMMIT');
+    inTransaction = false;
+    return json({ ok: true }, 200, newDeviceToken
+      ? { 'Set-Cookie': ownerDeviceCookie(newDeviceToken, request) }
+      : {});
+  } catch (error) {
+    if (inTransaction) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        console.error('Owner device registration rollback failed:', rollbackError);
+      }
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function listMillRequests(request, database) {
+  const owner = await ownerSession(request, database, true);
+  if (owner.response) return owner.response;
+  const result = await database.query(`
+    SELECT id, mill_name, requester_name, requester_email, created_at
+    FROM mill_creation_requests
+    WHERE status = 'pending'
+    ORDER BY created_at ASC
+  `);
+  return json({ requests: result.rows });
+}
+
+async function registerOwnerPush(request, database) {
+  const owner = await ownerSession(request, database, true);
+  if (owner.response) return owner.response;
+  configureWebPush();
+  const payload = await readJson(request);
+  const subscription = payload?.subscription;
+  const endpoint = String(subscription?.endpoint || '');
+  const p256dh = String(subscription?.keys?.p256dh || '');
+  const auth = String(subscription?.keys?.auth || '');
+  if (!endpoint.startsWith('https://') || endpoint.length > 2048 || !p256dh || !auth) {
+    return json({ error: 'A valid browser push subscription is required.' }, 400);
+  }
+  const currentSubscription = (await database.query(
+    'SELECT endpoint FROM owner_push_subscription WHERE id = 1'
+  )).rows[0];
+  if (currentSubscription && currentSubscription.endpoint !== endpoint) {
+    return json({ error: 'Notifications are already registered to another browser. Contact the service administrator to change the registered laptop.' }, 409);
+  }
+  await database.query(`
+    INSERT INTO owner_push_subscription (id, endpoint, subscription, updated_at)
+    VALUES (1, $1, $2::jsonb, NOW())
+    ON CONFLICT (id) DO UPDATE SET
+      subscription = EXCLUDED.subscription,
+      updated_at = NOW()
+  `, [endpoint, JSON.stringify(subscription)]);
+  return json({ ok: true });
+}
+
+async function reviewMillRequest(request, database, requestId, decision) {
+  const owner = await ownerSession(request, database, true);
+  if (owner.response) return owner.response;
+  if (!/^[0-9a-f-]{36}$/i.test(requestId)) return json({ error: 'Invalid mill request.' }, 400);
+  const client = await database.connect();
+  let inTransaction = false;
+  try {
+    await client.query('BEGIN');
+    inTransaction = true;
+    const result = await client.query(
+      "SELECT * FROM mill_creation_requests WHERE id = $1 AND status = 'pending' FOR UPDATE",
+      [requestId]
+    );
+    const pending = result.rows[0];
+    if (!pending) {
+      await client.query('ROLLBACK');
+      inTransaction = false;
+      return json({ error: 'This mill request is no longer pending.' }, 409);
+    }
+    if (decision === 'approve') {
+      const inviteHash = sha256(randomBytes(32).toString('base64url'));
+      const mill = (await client.query(
+        'INSERT INTO mills (name, invite_hash) VALUES ($1, $2) RETURNING id',
+        [pending.mill_name, inviteHash]
+      )).rows[0];
+      await client.query(`
+        INSERT INTO users (mill_id, name, email, password_hash, role)
+        VALUES ($1, $2, $3, $4, 'admin')
+      `, [mill.id, pending.requester_name, pending.requester_email, pending.password_hash]);
+    }
+    await client.query(
+      "UPDATE mill_creation_requests SET status = $2, password_hash = '', reviewed_at = NOW() WHERE id = $1",
+      [requestId, decision === 'approve' ? 'approved' : 'rejected']
+    );
+    await client.query('COMMIT');
+    inTransaction = false;
+    return json({ ok: true, status: decision === 'approve' ? 'approved' : 'rejected' });
+  } catch (error) {
+    if (inTransaction) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        console.error('Mill request review rollback failed:', rollbackError);
+      }
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 async function deleteTeamMember(request, database, rawMemberId) {
@@ -594,11 +841,33 @@ async function handleRequest(request) {
     if (pathname === '/api/auth/invite' && request.method === 'POST') {
       return await inviteTeam(request, database);
     }
+    if (pathname === '/api/owner/push-key' && request.method === 'GET') {
+      const owner = await ownerSession(request, database);
+      if (owner.response) return owner.response;
+      configureWebPush();
+      return json({ publicKey: process.env.GRAINFLOW_VAPID_PUBLIC_KEY });
+    }
+    if (pathname === '/api/owner/register-device' && request.method === 'POST') {
+      return await registerOwnerDevice(request, database);
+    }
+    if (pathname === '/api/owner/push-subscription' && request.method === 'POST') {
+      return await registerOwnerPush(request, database);
+    }
+    if (pathname === '/api/owner/mill-requests' && request.method === 'GET') {
+      return await listMillRequests(request, database);
+    }
+    const millRequestMatch = pathname.match(/^\/api\/owner\/mill-requests\/([0-9a-f-]{36})\/(approve|reject)$/i);
+    if (millRequestMatch && request.method === 'POST') {
+      return await reviewMillRequest(request, database, millRequestMatch[1], millRequestMatch[2].toLowerCase());
+    }
     if (pathname === '/api/state') return await handleState(request, database);
     return json({ error: 'API route not found.' }, 404);
   } catch (error) {
     if (error.statusCode) return json({ error: error.message }, error.statusCode);
     console.error('Vercel API request failed:', error);
+    if (error.message.startsWith('Laptop notifications are not configured.')) {
+      return json({ error: error.message }, 503);
+    }
     if (error.message === 'DATABASE_URL is not configured.') {
       return json({ error: 'Database is unavailable. Check the DATABASE_URL environment variable.' }, 503);
     }
