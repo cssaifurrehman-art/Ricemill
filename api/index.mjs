@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto';
 import * as webpush from 'web-push';
-import { ensureSchema, getPool } from '../lib/neon-db.mjs';
+import { createRequestPool, ensureSchema } from '../lib/neon-db.mjs';
 
 const maxBodyBytes = 4 * 1024 * 1024;
 const sessionLifetimeMs = 12 * 60 * 60 * 1000;
@@ -793,20 +793,31 @@ async function handleRequest(request) {
   const pathname = routedPath === null ? url.pathname : `/api/${routedPath.replace(/^\/+/, '')}`;
 
   if (pathname === '/api/health' && request.method === 'GET') {
+    let database;
     try {
-      await ensureSchema();
-      await getPool().query('SELECT 1');
+      database = createRequestPool();
+      await ensureSchema(database);
+      await database.query('SELECT 1');
       return json({ ok: true, database: 'postgres' });
     } catch (error) {
       console.error('Neon database health check failed:', error);
       return json({ ok: false, error: 'Database is unavailable. Check the DATABASE_URL environment variable.' }, 503);
+    } finally {
+      if (database) {
+        try {
+          await database.end();
+        } catch (error) {
+          console.error('Unable to close Neon health-check pool:', error);
+        }
+      }
     }
   }
 
   if (!pathname.startsWith('/api/')) return json({ error: 'API route not found.' }, 404);
+  let database;
   try {
-    await ensureSchema();
-    const database = getPool();
+    database = createRequestPool();
+    await ensureSchema(database);
     if (pathname === '/api/auth/status' && request.method === 'GET') {
       const users = Number((await database.query('SELECT COUNT(*) AS count FROM users')).rows[0].count);
       return json({ setupRequired: users === 0 });
@@ -905,6 +916,14 @@ async function handleRequest(request) {
     else if (pathname === '/api/state' && request.method === 'GET') message = 'Unable to read mill data.';
     else if (pathname === '/api/state' && request.method === 'PUT') message = 'Unable to save mill data.';
     return json({ error: message }, 500);
+  } finally {
+    if (database) {
+      try {
+        await database.end();
+      } catch (error) {
+        console.error('Unable to close Neon request pool:', error);
+      }
+    }
   }
 }
 
