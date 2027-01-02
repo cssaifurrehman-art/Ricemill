@@ -1638,7 +1638,6 @@
     ];
 
     // Load or initialize state
-    let state = loadState();
     let varietyChart = null;
     let recoveryChart = null;
     let apiConnected = false;
@@ -1654,6 +1653,7 @@
     let statePollTimer = null;
     let teamRefreshTimer = null;
     let teamMembers = [];
+    let state = loadState();
 
     function setDatabaseStatus(label, tone = 'green') {
       const status = document.getElementById('database-status');
