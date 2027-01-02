@@ -494,6 +494,10 @@
           <button type="button" onclick="setAuthMode('admin-reset')" class="font-semibold text-emerald-800 hover:text-emerald-950">Forgot administrator password?</button>
         </p>
         <form id="auth-signup-form" onsubmit="handleSignup(event)" class="hidden space-y-4">
+          <div id="auth-signup-choice" class="grid grid-cols-2 gap-2">
+            <button id="auth-create-mill-choice" type="button" onclick="setSignupIntent('create')" class="rounded-xl border border-emerald-700 bg-emerald-50 px-3 py-2.5 text-xs font-bold text-emerald-800">Create a new mill</button>
+            <button id="auth-join-mill-choice" type="button" onclick="setSignupIntent('join')" class="rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-bold text-slate-600">Join a mill</button>
+          </div>
           <label class="block text-xs font-semibold text-slate-700">Your name
             <input id="auth-signup-name" class="auth-input mt-1.5" type="text" autocomplete="name" minlength="2" maxlength="80" required placeholder="Full name" />
           </label>
@@ -1470,6 +1474,9 @@
   <!-- ==================== APPLICATION LOGIC ==================== -->
   <script>
     const STORAGE_KEY = 'grainflow_ricemill_erp_v1';
+    function millStorageKey() {
+      return currentUser?.millId ? `${STORAGE_KEY}_${currentUser.millId}` : STORAGE_KEY;
+    }
 
     // Default realistic Pakistani sample data
     function getDefaultData() {
@@ -1642,6 +1649,7 @@
     let authSetupRequired = false;
     let authMode = 'login';
     let authLoginRole = 'admin';
+    let authSignupIntent = 'join';
     let inviteCodeToShare = '';
     let statePollTimer = null;
     let teamRefreshTimer = null;
@@ -1687,9 +1695,27 @@
       box.classList.add('hidden');
     }
 
+    function setSignupIntent(intent) {
+      if (!['create', 'join'].includes(intent)) return;
+      authSignupIntent = intent;
+      const createButton = document.getElementById('auth-create-mill-choice');
+      const joinButton = document.getElementById('auth-join-mill-choice');
+      const creating = intent === 'create';
+      createButton.className = creating
+        ? 'rounded-xl border border-emerald-700 bg-emerald-50 px-3 py-2.5 text-xs font-bold text-emerald-800'
+        : 'rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-bold text-slate-600';
+      joinButton.className = !creating
+        ? 'rounded-xl border border-emerald-700 bg-emerald-50 px-3 py-2.5 text-xs font-bold text-emerald-800'
+        : 'rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-bold text-slate-600';
+      setAuthMode('signup');
+    }
+
     function setAuthMode(mode) {
       authMode = mode;
       const signingUp = mode === 'signup';
+      if (signingUp) {
+        authSignupIntent = authSetupRequired ? 'create' : authSignupIntent;
+      }
       const resettingPassword = mode === 'admin-reset';
       const showingLogin = !signingUp && !resettingPassword;
       updateLoginRoleButtons();
@@ -1700,21 +1726,23 @@
       document.getElementById('auth-admin-reset-form').classList.toggle('hidden', !resettingPassword);
       document.getElementById('auth-admin-create-help').classList.toggle('hidden', !signingUp || authSetupRequired);
       document.getElementById('auth-heading').textContent = signingUp
-        ? (authSetupRequired ? 'Create your mill workspace' : 'Join your mill team')
+        ? (authSetupRequired || authSignupIntent === 'create' ? 'Create your mill workspace' : 'Join your mill team')
         : resettingPassword
           ? 'Reset administrator password'
           : authLoginRole === 'admin' ? 'Administrator sign in' : 'Employee sign in';
       document.getElementById('auth-description').textContent = signingUp
-        ? (authSetupRequired ? 'Set up the mill account. You’ll be the administrator and can invite your team.' : 'Enter the invite code from your mill administrator to join the shared workspace.')
+        ? (authSetupRequired || authSignupIntent === 'create' ? 'Set up a mill account. You’ll be the administrator and can invite your team.' : 'Enter the invite code from your mill administrator to join the shared workspace.')
         : resettingPassword
           ? 'Enter the one-time code generated from the mill server and choose a new password. Codes expire after 15 minutes.'
           : authLoginRole === 'admin'
             ? 'Sign in to manage your mill workspace and team.'
             : 'Sign in to continue working with your mill team.';
-      document.getElementById('auth-mill-name-wrap').classList.toggle('hidden', !authSetupRequired);
-      document.getElementById('auth-invite-wrap').classList.toggle('hidden', authSetupRequired);
-      document.getElementById('auth-invite-code').required = !authSetupRequired;
-      document.getElementById('auth-mill-name').required = authSetupRequired;
+      const creatingMill = authSetupRequired || authSignupIntent === 'create';
+      document.getElementById('auth-signup-choice').classList.toggle('hidden', authSetupRequired);
+      document.getElementById('auth-mill-name-wrap').classList.toggle('hidden', !creatingMill);
+      document.getElementById('auth-invite-wrap').classList.toggle('hidden', creatingMill);
+      document.getElementById('auth-invite-code').required = signingUp && !creatingMill;
+      document.getElementById('auth-mill-name').required = signingUp && creatingMill;
       document.getElementById('auth-toggle-wrap').classList.toggle('hidden', authSetupRequired || resettingPassword);
       document.getElementById('auth-toggle-copy').textContent = signingUp ? 'Already have an account?' : 'Need access to this mill?';
       document.getElementById('auth-toggle-button').textContent = signingUp ? 'Sign in' : 'Create account';
@@ -1824,8 +1852,8 @@
             name: document.getElementById('auth-signup-name').value,
             email: document.getElementById('auth-signup-email').value,
             password: document.getElementById('auth-signup-password').value,
-            millName: document.getElementById('auth-mill-name').value,
-            inviteCode: document.getElementById('auth-invite-code').value
+            millName: (authSetupRequired || authSignupIntent === 'create') ? document.getElementById('auth-mill-name').value : '',
+            inviteCode: (authSetupRequired || authSignupIntent === 'create') ? '' : document.getElementById('auth-invite-code').value
           })
         });
         await enterApplication(result.user);
@@ -2036,7 +2064,7 @@
       const db = await openDatabase();
       return new Promise((resolve, reject) => {
         const transaction = db.transaction('app', 'readonly');
-        const request = transaction.objectStore('app').get('erp_state');
+        const request = transaction.objectStore('app').get(millStorageKey());
         request.onsuccess = () => resolve(request.result || null);
         request.onerror = () => reject(request.error);
       });
@@ -2047,7 +2075,7 @@
         const db = await openDatabase();
         await new Promise((resolve, reject) => {
           const transaction = db.transaction('app', 'readwrite');
-          transaction.objectStore('app').put(JSON.parse(JSON.stringify(state)), 'erp_state');
+          transaction.objectStore('app').put(JSON.parse(JSON.stringify(state)), millStorageKey());
           transaction.oncomplete = () => resolve();
           transaction.onerror = () => reject(transaction.error);
         });
@@ -2111,20 +2139,20 @@
 
     function loadState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(millStorageKey());
         if (raw) return JSON.parse(raw);
       } catch (e) {
         console.error('Failed to read localStorage:', e);
       }
       const initial = getDefaultData();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
+      localStorage.setItem(millStorageKey(), JSON.stringify(initial));
       return initial;
     }
 
     function persistLocalState() {
       state = normalizeState(state);
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        localStorage.setItem(millStorageKey(), JSON.stringify(state));
       } catch (e) {
         console.error('Failed to save localStorage:', e);
       }

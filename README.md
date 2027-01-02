@@ -2,6 +2,10 @@
 
 GrainFlow is a rice-mill operations and accounts app. It includes paddy inward/weighbridge entries, moisture and impurity deductions, variety-wise paddy stock, milling recovery and by-product yields, rice/by-product dispatch invoices, party ledgers, payment entries, operating expenses, dashboards, printable gate passes/invoices, and JSON/CSV exports.
 
+## Multiple independent mill workspaces
+
+Each mill has its own account, users, invite code, and application data. A mill administrator can create a new mill workspace from the account screen, or invite employees to join the existing workspace. Mill state is stored separately by `mill_id` in both SQLite and deployed PostgreSQL databases, so records from one mill are not shared with another mill.
+
 ## Run locally with SQLite
 
 Node.js 26.x is required; the local backend uses Node's built-in SQLite module.

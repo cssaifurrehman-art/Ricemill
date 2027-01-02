@@ -160,22 +160,21 @@ async function signup(request, database, address) {
       return json({ error: 'An account with that email already exists.' }, 409);
     }
 
-    const userCount = Number((await client.query('SELECT COUNT(*) AS count FROM users')).rows[0].count);
     let mill;
     let role;
-    if (userCount === 0) {
+    if (millName) {
       if (millName.length < 2 || millName.length > 100) {
         await client.query('ROLLBACK');
         inTransaction = false;
         recordAuthFailure(address);
-        return json({ error: 'Enter the mill or company name.' }, 400);
+        return json({ error: 'Enter a valid mill or company name.' }, 400);
       }
       const initialInviteHash = sha256(randomBytes(32).toString('base64url'));
-      await client.query(
-        'INSERT INTO mills (id, name, invite_hash) VALUES (1, $1, $2)',
+      const millResult = await client.query(
+        'INSERT INTO mills (name, invite_hash) VALUES ($1, $2) RETURNING id, name',
         [millName, initialInviteHash]
       );
-      mill = { id: 1, name: millName };
+      mill = millResult.rows[0];
       role = 'admin';
     } else {
       if (!inviteCode) {
@@ -448,7 +447,8 @@ async function handleState(request, database) {
   if (!user) return json({ error: 'Sign in to continue.' }, 401);
   if (request.method === 'GET') {
     const row = (await database.query(
-      'SELECT state_json, updated_at, revision FROM app_state WHERE id = 1'
+      'SELECT state_json, updated_at, revision FROM app_state WHERE mill_id = $1',
+      [user.mill_id]
     )).rows[0];
     return json(row
       ? { state: row.state_json, updated_at: row.updated_at, revision: row.revision }
@@ -476,7 +476,8 @@ async function handleState(request, database) {
     inTransaction = true;
     await client.query('LOCK TABLE app_state IN SHARE ROW EXCLUSIVE MODE');
     const current = (await client.query(
-      'SELECT revision, state_json FROM app_state WHERE id = 1'
+      'SELECT revision, state_json FROM app_state WHERE mill_id = $1',
+      [user.mill_id]
     )).rows[0];
     const currentRevision = current ? Number(current.revision) : 0;
     if (revision !== currentRevision) {
@@ -491,14 +492,14 @@ async function handleState(request, database) {
 
     const nextRevision = currentRevision + 1;
     const saved = await client.query(`
-      INSERT INTO app_state (id, state_json, revision, updated_at)
-      VALUES (1, $1::jsonb, $2, NOW())
-      ON CONFLICT(id) DO UPDATE SET
+      INSERT INTO app_state (mill_id, state_json, revision, updated_at)
+      VALUES ($1, $2::jsonb, $3, NOW())
+      ON CONFLICT(mill_id) DO UPDATE SET
         state_json = EXCLUDED.state_json,
         revision = EXCLUDED.revision,
         updated_at = EXCLUDED.updated_at
       RETURNING revision
-    `, [encodedState, nextRevision]);
+    `, [user.mill_id, encodedState, nextRevision]);
     await client.query('COMMIT');
     inTransaction = false;
     return json({ ok: true, revision: Number(saved.rows[0].revision) });

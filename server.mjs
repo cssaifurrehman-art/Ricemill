@@ -16,16 +16,17 @@ const database = new DatabaseSync(databasePath);
 database.exec(`
   PRAGMA journal_mode = WAL;
   PRAGMA foreign_keys = ON;
-  CREATE TABLE IF NOT EXISTS app_state (
-    id INTEGER PRIMARY KEY CHECK (id = 1),
-    state_json TEXT NOT NULL,
-    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-  );
   CREATE TABLE IF NOT EXISTS mills (
-    id INTEGER PRIMARY KEY CHECK (id = 1),
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     invite_hash TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE TABLE IF NOT EXISTS app_state (
+    mill_id INTEGER PRIMARY KEY REFERENCES mills(id) ON DELETE CASCADE,
+    state_json TEXT NOT NULL,
+    revision INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
   );
   CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -49,6 +50,91 @@ database.exec(`
     expires_at TEXT NOT NULL
   );
 `);
+
+const millSql = database.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'mills'")
+  .get()?.sql || '';
+const legacyAppStateColumns = database.prepare('PRAGMA table_info(app_state)').all().map(column => column.name);
+const legacySessionColumns = database.prepare('PRAGMA table_info(sessions)').all().map(column => column.name);
+if (millSql.includes('CHECK (id = 1)') || !legacyAppStateColumns.includes('mill_id')) {
+  const legacyRevisionExpression = legacyAppStateColumns.includes('revision') ? 'COALESCE(revision, 1)' : '1';
+  const legacySessionActivityExpression = legacySessionColumns.includes('last_seen_at')
+    ? 'COALESCE(last_seen_at, created_at)'
+    : 'created_at';
+  database.exec('PRAGMA foreign_keys = OFF');
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    database.exec(`
+      CREATE TABLE mills_tenant_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        invite_hash TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+      );
+      INSERT INTO mills_tenant_new (id, name, invite_hash, created_at)
+      SELECT id, name, invite_hash, created_at FROM mills;
+    `);
+    database.exec(`
+      CREATE TABLE users_tenant_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        mill_id INTEGER NOT NULL REFERENCES mills_tenant_new(id),
+        name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        role TEXT NOT NULL CHECK (role IN ('admin', 'member')),
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+      );
+      INSERT INTO users_tenant_new (id, mill_id, name, email, password_hash, role, created_at)
+      SELECT id, mill_id, name, email, password_hash, role, created_at FROM users;
+
+      CREATE TABLE sessions_tenant_new (
+        token_hash TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users_tenant_new(id) ON DELETE CASCADE,
+        expires_at TEXT NOT NULL,
+        last_seen_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+      );
+      INSERT INTO sessions_tenant_new (token_hash, user_id, expires_at, last_seen_at, created_at)
+      SELECT token_hash, user_id, expires_at, ${legacySessionActivityExpression}, created_at FROM sessions;
+
+      CREATE TABLE admin_password_resets_tenant_new (
+        user_id INTEGER PRIMARY KEY REFERENCES users_tenant_new(id) ON DELETE CASCADE,
+        token_hash TEXT NOT NULL,
+        expires_at TEXT NOT NULL
+      );
+      INSERT INTO admin_password_resets_tenant_new (user_id, token_hash, expires_at)
+      SELECT user_id, token_hash, expires_at FROM admin_password_resets;
+
+      CREATE TABLE app_state_tenant_new (
+        mill_id INTEGER PRIMARY KEY REFERENCES mills_tenant_new(id) ON DELETE CASCADE,
+        state_json TEXT NOT NULL,
+        revision INTEGER NOT NULL DEFAULT 1,
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+      );
+      INSERT INTO app_state_tenant_new (mill_id, state_json, revision, updated_at)
+      SELECT 1, state_json, ${legacyRevisionExpression}, updated_at
+      FROM app_state
+      WHERE id = 1;
+    `);
+    database.exec(`
+      DROP TABLE app_state;
+      DROP TABLE admin_password_resets;
+      DROP TABLE sessions;
+      DROP TABLE users;
+      DROP TABLE mills;
+      ALTER TABLE mills_tenant_new RENAME TO mills;
+      ALTER TABLE users_tenant_new RENAME TO users;
+      ALTER TABLE sessions_tenant_new RENAME TO sessions;
+      ALTER TABLE admin_password_resets_tenant_new RENAME TO admin_password_resets;
+      ALTER TABLE app_state_tenant_new RENAME TO app_state;
+    `);
+    database.exec('COMMIT');
+  } catch (error) {
+    database.exec('ROLLBACK');
+    throw error;
+  } finally {
+    database.exec('PRAGMA foreign_keys = ON');
+  }
+}
 
 const sessionColumns = database.prepare('PRAGMA table_info(sessions)').all().map(column => column.name);
 if (!sessionColumns.includes('last_seen_at')) {
@@ -227,33 +313,33 @@ const server = createServer(async (request, response) => {
         return;
       }
 
-      const userCount = database.prepare('SELECT COUNT(*) AS count FROM users').get().count;
       let mill;
       let role;
       let passwordHash;
 
-      if (userCount === 0) {
+      if (millName) {
         if (millName.length < 2 || millName.length > 100) {
           recordAuthFailure(clientAddress);
-          sendJson(response, 400, { error: 'Enter the mill or company name.' });
+          sendJson(response, 400, { error: 'Enter a valid mill or company name.' });
           return;
         }
-        mill = { id: 1, name: millName };
         role = 'admin';
-        const initialInviteCode = randomBytes(8).toString('base64url').toUpperCase();
         passwordHash = hashPassword(password);
         database.exec('BEGIN IMMEDIATE');
         try {
-          database.prepare('INSERT INTO mills (id, name, invite_hash) VALUES (1, ?, ?)')
-            .run(millName, sha256(initialInviteCode));
+          const initialInviteCode = randomBytes(8).toString('base64url').toUpperCase();
+          const millResult = database.prepare(
+            'INSERT INTO mills (name, invite_hash) VALUES (?, ?)'
+          ).run(millName, sha256(initialInviteCode));
+          const newMillId = Number(millResult.lastInsertRowid);
           const result = database.prepare(
-            'INSERT INTO users (mill_id, name, email, password_hash, role) VALUES (1, ?, ?, ?, ?)'
-          ).run(name, email, passwordHash, role);
+            'INSERT INTO users (mill_id, name, email, password_hash, role) VALUES (?, ?, ?, ?, ?)'
+          ).run(newMillId, name, email, passwordHash, role);
           const session = issueSession(Number(result.lastInsertRowid));
           database.exec('COMMIT');
           authFailures.delete(clientAddress);
           sendJson(response, 201, {
-            user: { id: Number(result.lastInsertRowid), name, email, role, millId: 1, millName },
+            user: { id: Number(result.lastInsertRowid), name, email, role, millId: newMillId, millName },
           }, { 'Set-Cookie': sessionCookie(session, request) });
         } catch (error) {
           database.exec('ROLLBACK');
@@ -581,7 +667,7 @@ const server = createServer(async (request, response) => {
     }
     if (request.method === 'GET') {
       try {
-        const row = database.prepare('SELECT state_json, updated_at, revision FROM app_state WHERE id = 1').get();
+        const row = database.prepare('SELECT state_json, updated_at, revision FROM app_state WHERE mill_id = ?').get(user.mill_id);
         sendJson(response, 200, row
           ? { state: JSON.parse(row.state_json), updated_at: row.updated_at, revision: row.revision }
           : { state: null, revision: 0 });
@@ -614,7 +700,7 @@ const server = createServer(async (request, response) => {
       }
       database.exec('BEGIN IMMEDIATE');
       try {
-        const current = database.prepare('SELECT revision, state_json FROM app_state WHERE id = 1').get();
+        const current = database.prepare('SELECT revision, state_json FROM app_state WHERE mill_id = ?').get(user.mill_id);
         const currentRevision = current?.revision || 0;
         if (revision !== currentRevision) {
           database.exec('ROLLBACK');
@@ -628,13 +714,13 @@ const server = createServer(async (request, response) => {
 
         const nextRevision = currentRevision + 1;
         database.prepare(`
-          INSERT INTO app_state (id, state_json, revision, updated_at)
-          VALUES (1, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-          ON CONFLICT(id) DO UPDATE SET
+          INSERT INTO app_state (mill_id, state_json, revision, updated_at)
+          VALUES (?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+          ON CONFLICT(mill_id) DO UPDATE SET
             state_json = excluded.state_json,
             revision = excluded.revision,
             updated_at = excluded.updated_at
-        `).run(encodedState, nextRevision);
+        `).run(user.mill_id, encodedState, nextRevision);
         database.exec('COMMIT');
         sendJson(response, 200, { ok: true, revision: nextRevision });
       } catch (error) {
