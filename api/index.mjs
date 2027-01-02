@@ -541,12 +541,13 @@ async function listOwnerMills(request, database) {
   const owner = await ownerSession(request, database, true);
   if (owner.response) return owner.response;
   const result = await database.query(`
-    SELECT mills.name, mills.created_at,
+    SELECT mills.id::TEXT AS id, mills.name, mills.created_at,
       COUNT(DISTINCT users.id)::INTEGER AS user_count,
       COUNT(DISTINCT sessions.user_id) FILTER (
         WHERE sessions.expires_at > NOW()
           AND sessions.last_seen_at >= NOW() - INTERVAL '2 minutes'
       )::INTEGER AS active_users,
+      COALESCE(BOOL_OR(LOWER(users.email) = $1), FALSE) AS has_owner_account,
       MAX(sessions.last_seen_at) FILTER (WHERE sessions.expires_at > NOW()) AS last_active_at,
       MAX(app_state.updated_at) AS last_data_update
     FROM mills
@@ -555,8 +556,67 @@ async function listOwnerMills(request, database) {
     LEFT JOIN app_state ON app_state.mill_id = mills.id
     GROUP BY mills.id, mills.name, mills.created_at
     ORDER BY active_users DESC, last_active_at DESC NULLS LAST, LOWER(mills.name)
-  `);
+  `, [ownerEmail]);
   return json({ mills: result.rows });
+}
+
+async function deleteOwnerMill(request, database, rawMillId) {
+  const owner = await ownerSession(request, database, true);
+  if (owner.response) return owner.response;
+  const millId = Number(rawMillId);
+  if (!Number.isSafeInteger(millId) || millId < 1) {
+    return json({ error: 'Invalid mill.' }, 400);
+  }
+  const payload = await readJson(request);
+  const confirmation = typeof payload?.confirmation === 'string' ? payload.confirmation : '';
+  if (!confirmation) return json({ error: 'Type the mill name to confirm deletion.' }, 400);
+
+  const client = await database.connect();
+  let inTransaction = false;
+  try {
+    await client.query('BEGIN');
+    inTransaction = true;
+    const result = await client.query(
+      'SELECT id, name FROM mills WHERE id = $1 FOR UPDATE',
+      [millId]
+    );
+    const mill = result.rows[0];
+    if (!mill) {
+      await client.query('ROLLBACK');
+      inTransaction = false;
+      return json({ error: 'That mill was not found.' }, 404);
+    }
+    if (confirmation !== mill.name) {
+      await client.query('ROLLBACK');
+      inTransaction = false;
+      return json({ error: 'The confirmation did not match the mill name.' }, 409);
+    }
+    const ownerAccount = await client.query(
+      'SELECT 1 FROM users WHERE mill_id = $1 AND LOWER(email) = $2 LIMIT 1',
+      [millId, ownerEmail]
+    );
+    if (ownerAccount.rows.length) {
+      await client.query('ROLLBACK');
+      inTransaction = false;
+      return json({ error: 'The workspace containing the owner account cannot be deleted here.' }, 409);
+    }
+    await client.query('DELETE FROM users WHERE mill_id = $1', [millId]);
+    await client.query('DELETE FROM mills WHERE id = $1', [millId]);
+    await client.query('COMMIT');
+    inTransaction = false;
+    return json({ ok: true, millName: mill.name });
+  } catch (error) {
+    if (inTransaction) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        console.error('Mill deletion rollback failed:', rollbackError);
+      }
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 async function registerOwnerPush(request, database) {
@@ -892,6 +952,10 @@ async function handleRequest(request) {
     if (pathname === '/api/owner/mills' && request.method === 'GET') {
       return await listOwnerMills(request, database);
     }
+    const ownerMillMatch = pathname.match(/^\/api\/owner\/mills\/(\d+)$/);
+    if (request.method === 'DELETE' && ownerMillMatch) {
+      return await deleteOwnerMill(request, database, ownerMillMatch[1]);
+    }
     const millRequestMatch = pathname.match(/^\/api\/owner\/mill-requests\/([0-9a-f-]{36})\/(approve|reject)$/i);
     if (millRequestMatch && request.method === 'POST') {
       return await reviewMillRequest(request, database, millRequestMatch[1], millRequestMatch[2].toLowerCase());
@@ -913,6 +977,7 @@ async function handleRequest(request) {
     else if (pathname === '/api/auth/admin-password-reset') message = 'Unable to reset the administrator password right now.';
     else if (pathname === '/api/auth/admin/users') message = 'Unable to create the administrator account right now.';
     else if (pathname.startsWith('/api/auth/team/')) message = 'Unable to delete that team account right now.';
+    else if (pathname.startsWith('/api/owner/mills/')) message = 'Unable to delete that mill right now.';
     else if (pathname === '/api/state' && request.method === 'GET') message = 'Unable to read mill data.';
     else if (pathname === '/api/state' && request.method === 'PUT') message = 'Unable to save mill data.';
     return json({ error: message }, 500);

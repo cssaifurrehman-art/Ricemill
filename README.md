@@ -8,7 +8,7 @@ Each mill has its own account, users, invite code, and application data. Mill ad
 
 Creating a mill after the first owner workspace submits an approval request instead of creating it immediately. Only the configured `GRAINFLOW_OWNER_EMAIL` account can approve or reject requests. By default, this is `saifurrehman6948@gmail.com`.
 
-The registered owner device also shows a mill-usage overview with account counts, recent activity, and the time each mill last saved data. A mill is marked active when at least one member session was active within the last two minutes.
+The registered owner device also shows a mill-usage overview with account counts, recent activity, and the time each mill last saved data. A mill is marked active when at least one member session was active within the last two minutes. From that device, the owner can permanently delete a mill; this removes its accounts and saved server data. The owner account's own workspace is protected. Deletion requires typing the exact mill name and cannot be undone.
 
 ### Owner laptop notifications
 

@@ -2077,6 +2077,7 @@
                 <th class="px-3 py-3 font-semibold">Accounts</th>
                 <th class="px-3 py-3 font-semibold">Last activity</th>
                 <th class="px-3 py-3 font-semibold">Last data save</th>
+                <th class="px-3 py-3 font-semibold">Actions</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -2089,15 +2090,50 @@
                   <td class="px-3 py-3 text-slate-700">${Number(mill.user_count) || 0}</td>
                   <td class="whitespace-nowrap px-3 py-3 text-slate-600">${escapeHtml(formatDate(mill.last_active_at))}</td>
                   <td class="whitespace-nowrap px-3 py-3 text-slate-600">${escapeHtml(formatDate(mill.last_data_update))}</td>
+                  <td class="whitespace-nowrap px-3 py-3">${mill.has_owner_account
+                    ? '<span class="text-[11px] font-semibold text-slate-400">Owner workspace</span>'
+                    : `<button type="button" data-delete-owner-mill="${escapeHtml(mill.id)}" data-owner-mill-name="${escapeHtml(mill.name)}" class="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"><i class="fa-solid fa-trash-can mr-1"></i>Delete</button>`}</td>
                 </tr>`;
               }).join('')}
             </tbody>
           </table>
         `;
+        list.querySelectorAll('[data-delete-owner-mill]').forEach(button => {
+          button.addEventListener('click', () => deleteOwnerMill(
+            button.dataset.deleteOwnerMill,
+            button.dataset.ownerMillName,
+            button
+          ));
+        });
       } catch (error) {
         console.error('Unable to load owner mill usage:', error);
         document.getElementById('owner-mills-summary').textContent = 'Mill usage is unavailable.';
         list.innerHTML = `<p class="text-sm text-rose-600">${escapeHtml(error.message || 'Unable to load mill usage.')}</p>`;
+      }
+    }
+
+    async function deleteOwnerMill(millId, millName, button) {
+      if (!currentUser?.isOwner || !millId || !millName) return;
+      const confirmation = prompt(
+        `This permanently deletes ${millName}, its accounts, and its saved server data. Offline browser copies may remain on users' devices. This cannot be undone.\n\nType the exact mill name to continue:`
+      );
+      if (confirmation === null) return;
+      if (confirmation !== millName) {
+        showToast('The mill name did not match. Nothing was deleted.', 'error');
+        return;
+      }
+
+      button.disabled = true;
+      try {
+        await apiRequest(`/api/owner/mills/${encodeURIComponent(millId)}`, {
+          method: 'DELETE',
+          body: JSON.stringify({ confirmation })
+        });
+        showToast(`${millName} and its server data have been deleted.`, 'success');
+        await refreshOwnerMills();
+      } catch (error) {
+        showToast(error.message || 'Could not delete this mill.', 'error');
+        if (button.isConnected) button.disabled = false;
       }
     }
 
