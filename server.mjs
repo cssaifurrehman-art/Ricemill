@@ -40,6 +40,7 @@ database.exec(`
     token_hash TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     expires_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
   );
   CREATE TABLE IF NOT EXISTS admin_password_resets (
@@ -48,6 +49,12 @@ database.exec(`
     expires_at TEXT NOT NULL
   );
 `);
+
+const sessionColumns = database.prepare('PRAGMA table_info(sessions)').all().map(column => column.name);
+if (!sessionColumns.includes('last_seen_at')) {
+  database.exec("ALTER TABLE sessions ADD COLUMN last_seen_at TEXT NOT NULL DEFAULT ''");
+  database.exec("UPDATE sessions SET last_seen_at = created_at WHERE last_seen_at = ''");
+}
 
 const appStateColumns = database.prepare('PRAGMA table_info(app_state)').all().map(column => column.name);
 if (!appStateColumns.includes('revision')) {
@@ -109,8 +116,9 @@ function verifyPassword(password, encoded) {
 function issueSession(userId) {
   const token = randomBytes(32).toString('base64url');
   const expiresAt = new Date(Date.now() + sessionLifetimeMs).toISOString();
-  database.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)')
-    .run(sha256(token), userId, expiresAt);
+  const now = new Date().toISOString();
+  database.prepare('INSERT INTO sessions (token_hash, user_id, expires_at, last_seen_at) VALUES (?, ?, ?, ?)')
+    .run(sha256(token), userId, expiresAt, now);
   return token;
 }
 
@@ -128,13 +136,20 @@ function getSession(request) {
   const cookie = request.headers.cookie || '';
   const match = cookie.match(/(?:^|;\s*)grainflow_session=([A-Za-z0-9_-]+)/);
   if (!match) return null;
+  const tokenHash = sha256(match[1]);
   const row = database.prepare(`
     SELECT users.id, users.name, users.email, users.role, users.mill_id, mills.name AS mill_name
     FROM sessions
     JOIN users ON users.id = sessions.user_id
     JOIN mills ON mills.id = users.mill_id
     WHERE sessions.token_hash = ? AND sessions.expires_at > ?
-  `).get(sha256(match[1]), new Date().toISOString());
+  `).get(tokenHash, new Date().toISOString());
+  if (row) {
+    const now = new Date();
+    const activityCutoff = new Date(now.getTime() - 30_000).toISOString();
+    database.prepare('UPDATE sessions SET last_seen_at = ? WHERE token_hash = ? AND last_seen_at < ?')
+      .run(now.toISOString(), tokenHash, activityCutoff);
+  }
   return row || null;
 }
 
@@ -401,6 +416,34 @@ const server = createServer(async (request, response) => {
       return;
     }
     sendJson(response, 200, { user: publicUser(user) });
+    return;
+  }
+
+  if (request.method === 'GET' && url.pathname === '/api/auth/team') {
+    const user = getSession(request);
+    if (!user) {
+      sendJson(response, 401, { error: 'Sign in to continue.' });
+      return;
+    }
+    const now = new Date().toISOString();
+    const onlineCutoff = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+    const members = database.prepare(`
+      SELECT users.id, users.name, users.role,
+        MAX(CASE WHEN sessions.last_seen_at >= ? THEN 1 ELSE 0 END) AS online
+      FROM users
+      LEFT JOIN sessions ON sessions.user_id = users.id AND sessions.expires_at > ?
+      WHERE users.mill_id = ?
+      GROUP BY users.id
+      ORDER BY online DESC, CASE users.role WHEN 'admin' THEN 0 ELSE 1 END, LOWER(users.name)
+    `).all(onlineCutoff, now, user.mill_id);
+    sendJson(response, 200, {
+      users: members.map(member => ({
+        id: member.id,
+        name: member.name,
+        role: member.role,
+        online: Boolean(member.online)
+      }))
+    });
     return;
   }
 

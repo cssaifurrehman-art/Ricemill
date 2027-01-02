@@ -594,6 +594,10 @@
           <i class="fa-solid fa-receipt w-5 text-center"></i>
           <span>Mill Expenses</span>
         </button>
+        <button onclick="navigateTo('team')" data-nav="team" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800 hover:text-white">
+          <i class="fa-solid fa-users w-5 text-center"></i>
+          <span>Mill Team</span>
+        </button>
       </nav>
 
       <!-- Sidebar Footer -->
@@ -1183,6 +1187,26 @@
           </div>
         </section>
 
+        <section id="section-team" class="hidden space-y-6">
+          <div class="rounded-2xl bg-gradient-to-r from-[#193d2b] to-[#47734a] p-6 text-white shadow-lg">
+            <p class="text-xs font-semibold uppercase tracking-[.2em] text-amber-200">Shared workspace</p>
+            <h3 class="mt-2 text-2xl font-extrabold">Mill Team</h3>
+            <p class="mt-2 max-w-2xl text-sm text-emerald-50/85">See the administrators and employees connected to this mill. A member is online when their account has been active in the last two minutes.</p>
+          </div>
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h4 class="font-bold text-slate-900">Team members</h4>
+                <p id="team-summary" class="mt-1 text-xs text-slate-500">Loading team members...</p>
+              </div>
+              <button onclick="refreshTeamMembers()" class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                <i class="fa-solid fa-rotate mr-1"></i>Refresh
+              </button>
+            </div>
+            <div id="team-members" class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"></div>
+          </div>
+        </section>
+
         <section id="section-expenses" class="hidden space-y-6">
           <div class="rounded-2xl bg-gradient-to-r from-[#193d2b] to-[#47734a] p-6 text-white shadow-lg">
             <p class="text-xs font-semibold uppercase tracking-[.2em] text-amber-200">Mill accounts</p>
@@ -1620,6 +1644,7 @@
     let authLoginRole = 'admin';
     let inviteCodeToShare = '';
     let statePollTimer = null;
+    let teamRefreshTimer = null;
 
     function setDatabaseStatus(label, tone = 'green') {
       const status = document.getElementById('database-status');
@@ -1822,7 +1847,9 @@
       document.getElementById('team-admin-button').classList.toggle('hidden', user.role !== 'admin');
       document.getElementById('reset-demo-button').classList.toggle('hidden', user.role !== 'admin');
       await initializeDatabase();
+      await refreshTeamMembers();
       if (!statePollTimer) statePollTimer = setInterval(refreshSharedState, 5000);
+      if (!teamRefreshTimer) teamRefreshTimer = setInterval(refreshTeamMembers, 30000);
     }
 
     async function logout() {
@@ -1830,6 +1857,10 @@
       if (statePollTimer) {
         clearInterval(statePollTimer);
         statePollTimer = null;
+      }
+      if (teamRefreshTimer) {
+        clearInterval(teamRefreshTimer);
+        teamRefreshTimer = null;
       }
       try {
         await apiRequest('/api/auth/logout', { method: 'POST', body: '{}' });
@@ -1843,6 +1874,48 @@
       document.getElementById('auth-login-password').value = '';
       document.getElementById('auth-signup-password').value = '';
       await initializeAuth();
+    }
+
+    function renderTeamMembers(members) {
+      const onlineCount = members.filter(member => member.online).length;
+      document.getElementById('team-summary').textContent = `${onlineCount} online · ${members.length} team member${members.length === 1 ? '' : 's'}`;
+      const list = document.getElementById('team-members');
+      if (members.length === 0) {
+        list.innerHTML = '<p class="text-sm text-slate-500">No team members found for this mill.</p>';
+        return;
+      }
+      const sorted = [...members].sort((a, b) => Number(b.online) - Number(a.online)
+        || (a.role === 'admin' ? 0 : 1) - (b.role === 'admin' ? 0 : 1)
+        || String(a.name).localeCompare(String(b.name)));
+      list.innerHTML = sorted.map(member => {
+        const name = String(member.name || 'Unnamed member');
+        const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'U';
+        const online = Boolean(member.online);
+        return `
+          <div class="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-800">${escapeHtml(initials)}</div>
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-sm font-bold text-slate-900">${escapeHtml(name)}</p>
+              <p class="mt-0.5 text-xs text-slate-500">${member.role === 'admin' ? 'Administrator' : 'Employee'}</p>
+            </div>
+            <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full ${online ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200 text-slate-600'} px-2.5 py-1 text-xs font-semibold">
+              <span class="h-2 w-2 rounded-full ${online ? 'bg-emerald-500' : 'bg-slate-400'}"></span>${online ? 'Online' : 'Offline'}
+            </span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function refreshTeamMembers() {
+      if (!currentUser) return;
+      try {
+        const result = await apiRequest('/api/auth/team');
+        renderTeamMembers(Array.isArray(result.users) ? result.users : []);
+      } catch (error) {
+        console.error('Unable to load mill team:', error);
+        document.getElementById('team-summary').textContent = 'Team status is unavailable.';
+        document.getElementById('team-members').innerHTML = `<p class="text-sm text-rose-600">${escapeHtml(error.message || 'Unable to load team members.')}</p>`;
+      }
     }
 
     function openTeamInvite() {
@@ -2139,7 +2212,8 @@
       milling: { title: 'Milling Batches (Production)', subtitle: 'Track paddy input, rice recovery rates, and by-product yields' },
       sales: { title: 'Sales & Outward Gate Pass', subtitle: 'Manage dealer dispatches, bag weights, and printable sales invoices' },
       parties: { title: 'Parties & Khata (Ledger)', subtitle: 'Farmers, dealers, payment entries, and live account balances' },
-      expenses: { title: 'Mill Expenses', subtitle: 'Fuel, power, labor, repairs, packing and operating costs' }
+      expenses: { title: 'Mill Expenses', subtitle: 'Fuel, power, labor, repairs, packing and operating costs' },
+      team: { title: 'Mill Team', subtitle: 'Administrators, employees, and live online status' }
     };
 
     function navigateTo(section) {

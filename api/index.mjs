@@ -68,21 +68,30 @@ function sessionToken(request) {
 async function getSession(request, database) {
   const token = sessionToken(request);
   if (!token) return null;
+  const tokenHash = sha256(token);
   const result = await database.query(`
     SELECT users.id, users.name, users.email, users.role, users.mill_id, mills.name AS mill_name
     FROM sessions
     JOIN users ON users.id = sessions.user_id
     JOIN mills ON mills.id = users.mill_id
     WHERE sessions.token_hash = $1 AND sessions.expires_at > NOW()
-  `, [sha256(token)]);
-  return result.rows[0] || null;
+  `, [tokenHash]);
+  const user = result.rows[0];
+  if (user) {
+    await database.query(`
+      UPDATE sessions
+      SET last_seen_at = NOW()
+      WHERE token_hash = $1 AND last_seen_at < NOW() - INTERVAL '30 seconds'
+    `, [tokenHash]);
+  }
+  return user || null;
 }
 
 async function issueSession(queryable, userId) {
   const token = randomBytes(32).toString('base64url');
   const expiresAt = new Date(Date.now() + sessionLifetimeMs);
   await queryable.query(
-    'INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)',
+    'INSERT INTO sessions (token_hash, user_id, expires_at, last_seen_at) VALUES ($1, $2, $3, NOW())',
     [sha256(token), userId, expiresAt]
   );
   return token;
@@ -488,6 +497,30 @@ async function handleRequest(request) {
     if (pathname === '/api/auth/me' && request.method === 'GET') {
       const user = await getSession(request, database);
       return json({ user: user ? publicUser(user) : null });
+    }
+    if (pathname === '/api/auth/team' && request.method === 'GET') {
+      const user = await getSession(request, database);
+      if (!user) return json({ error: 'Sign in to continue.' }, 401);
+      const members = await database.query(`
+        SELECT users.id, users.name, users.role,
+          EXISTS (
+            SELECT 1 FROM sessions
+            WHERE sessions.user_id = users.id
+              AND sessions.expires_at > NOW()
+              AND sessions.last_seen_at >= NOW() - INTERVAL '2 minutes'
+          ) AS online
+        FROM users
+        WHERE users.mill_id = $1
+        ORDER BY online DESC, CASE WHEN users.role = 'admin' THEN 0 ELSE 1 END, LOWER(users.name)
+      `, [user.mill_id]);
+      return json({
+        users: members.rows.map(member => ({
+          id: Number(member.id),
+          name: member.name,
+          role: member.role,
+          online: Boolean(member.online)
+        }))
+      });
     }
     if (pathname === '/api/auth/admin/users' && request.method === 'POST') {
       return await createAdmin(request, database);
