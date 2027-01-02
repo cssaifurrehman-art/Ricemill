@@ -537,6 +537,28 @@ async function listMillRequests(request, database) {
   return json({ requests: result.rows });
 }
 
+async function listOwnerMills(request, database) {
+  const owner = await ownerSession(request, database, true);
+  if (owner.response) return owner.response;
+  const result = await database.query(`
+    SELECT mills.name, mills.created_at,
+      COUNT(DISTINCT users.id)::INTEGER AS user_count,
+      COUNT(DISTINCT sessions.user_id) FILTER (
+        WHERE sessions.expires_at > NOW()
+          AND sessions.last_seen_at >= NOW() - INTERVAL '2 minutes'
+      )::INTEGER AS active_users,
+      MAX(sessions.last_seen_at) FILTER (WHERE sessions.expires_at > NOW()) AS last_active_at,
+      MAX(app_state.updated_at) AS last_data_update
+    FROM mills
+    LEFT JOIN users ON users.mill_id = mills.id
+    LEFT JOIN sessions ON sessions.user_id = users.id
+    LEFT JOIN app_state ON app_state.mill_id = mills.id
+    GROUP BY mills.id, mills.name, mills.created_at
+    ORDER BY active_users DESC, last_active_at DESC NULLS LAST, LOWER(mills.name)
+  `);
+  return json({ mills: result.rows });
+}
+
 async function registerOwnerPush(request, database) {
   const owner = await ownerSession(request, database, true);
   if (owner.response) return owner.response;
@@ -855,6 +877,9 @@ async function handleRequest(request) {
     }
     if (pathname === '/api/owner/mill-requests' && request.method === 'GET') {
       return await listMillRequests(request, database);
+    }
+    if (pathname === '/api/owner/mills' && request.method === 'GET') {
+      return await listOwnerMills(request, database);
     }
     const millRequestMatch = pathname.match(/^\/api\/owner\/mill-requests\/([0-9a-f-]{36})\/(approve|reject)$/i);
     if (millRequestMatch && request.method === 'POST') {

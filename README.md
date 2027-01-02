@@ -8,6 +8,8 @@ Each mill has its own account, users, invite code, and application data. Mill ad
 
 Creating a mill after the first owner workspace submits an approval request instead of creating it immediately. Only the configured `GRAINFLOW_OWNER_EMAIL` account can approve or reject requests. By default, this is `saifurrehman6948@gmail.com`.
 
+The registered owner device also shows a mill-usage overview with account counts, recent activity, and the time each mill last saved data. A mill is marked active when at least one member session was active within the last two minutes.
+
 ### Owner laptop notifications
 
 The owner can register one browser for push alerts from **Mill Team → Enable laptop alerts**. Browser permission must be granted on the laptop. The first registered browser is bound as the owner device; only that browser receives notifications and can view or approve requests. Set `GRAINFLOW_VAPID_PUBLIC_KEY` and `GRAINFLOW_VAPID_PRIVATE_KEY` in the Vercel project's Production environment variables before enabling alerts. Generate a key pair with `npx web-push generate-vapid-keys`; copy the public and private values into those variables and keep the private key secret. Redeploy after setting them. The approval inbox remains available on the registered device even if push delivery is unavailable.
