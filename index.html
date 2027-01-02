@@ -1645,6 +1645,7 @@
     let inviteCodeToShare = '';
     let statePollTimer = null;
     let teamRefreshTimer = null;
+    let teamMembers = [];
 
     function setDatabaseStatus(label, tone = 'green') {
       const status = document.getElementById('database-status');
@@ -1868,6 +1869,7 @@
         console.error('Sign-out request failed:', error);
       }
       currentUser = null;
+      teamMembers = [];
       apiConnected = false;
       document.getElementById('app-shell').classList.add('hidden');
       document.getElementById('auth-screen').classList.remove('hidden');
@@ -1877,6 +1879,7 @@
     }
 
     function renderTeamMembers(members) {
+      teamMembers = members;
       const onlineCount = members.filter(member => member.online).length;
       document.getElementById('team-summary').textContent = `${onlineCount} online · ${members.length} team member${members.length === 1 ? '' : 's'}`;
       const list = document.getElementById('team-members');
@@ -1901,9 +1904,17 @@
             <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full ${online ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200 text-slate-600'} px-2.5 py-1 text-xs font-semibold">
               <span class="h-2 w-2 rounded-full ${online ? 'bg-emerald-500' : 'bg-slate-400'}"></span>${online ? 'Online' : 'Offline'}
             </span>
+            ${currentUser && currentUser.role === 'admin' && Number(member.id) !== Number(currentUser.id) ? `
+              <button type="button" data-delete-team-member="${Number(member.id)}" aria-label="Delete ${escapeHtml(name)}" title="Delete account" class="rounded-lg px-2 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50">
+                <i class="fa-solid fa-trash-can mr-1"></i>Delete
+              </button>
+            ` : ''}
           </div>
         `;
       }).join('');
+      list.querySelectorAll('[data-delete-team-member]').forEach(button => {
+        button.addEventListener('click', () => deleteTeamMember(Number(button.dataset.deleteTeamMember), button));
+      });
     }
 
     async function refreshTeamMembers() {
@@ -1913,8 +1924,27 @@
         renderTeamMembers(Array.isArray(result.users) ? result.users : []);
       } catch (error) {
         console.error('Unable to load mill team:', error);
+        teamMembers = [];
         document.getElementById('team-summary').textContent = 'Team status is unavailable.';
         document.getElementById('team-members').innerHTML = `<p class="text-sm text-rose-600">${escapeHtml(error.message || 'Unable to load team members.')}</p>`;
+      }
+    }
+
+    async function deleteTeamMember(memberId, button) {
+      if (!currentUser || currentUser.role !== 'admin') return;
+      const member = teamMembers.find(candidate => Number(candidate.id) === memberId);
+      if (!member || memberId === Number(currentUser.id)) return;
+      const role = member.role === 'admin' ? 'administrator' : 'employee';
+      if (!confirm(`Delete ${member.name}'s ${role} account? They will lose access immediately. Their mill records will remain. You cannot delete the last administrator.`)) return;
+
+      button.disabled = true;
+      try {
+        await apiRequest(`/api/auth/team/${memberId}`, { method: 'DELETE' });
+        showToast(`${member.name}'s account has been deleted.`, 'success');
+        await refreshTeamMembers();
+      } catch (error) {
+        showToast(error.message, 'error');
+        if (button.isConnected) button.disabled = false;
       }
     }
 
@@ -1949,6 +1979,7 @@
         closeModal('modal-admin-user');
         document.getElementById('admin-user-form').reset();
         showToast(`${result.user.name} has been added as an administrator.`, 'success');
+        await refreshTeamMembers();
       } catch (error) {
         showToast(error.message, 'error');
       } finally {

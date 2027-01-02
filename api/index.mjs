@@ -370,6 +370,67 @@ async function inviteTeam(request, database) {
   return json({ inviteCode });
 }
 
+async function deleteTeamMember(request, database, rawMemberId) {
+  const currentUser = await getSession(request, database);
+  if (!currentUser) return json({ error: 'Sign in to continue.' }, 401);
+  if (currentUser.role !== 'admin') {
+    return json({ error: 'Only a mill administrator can delete a team account.' }, 403);
+  }
+  const memberId = Number(rawMemberId);
+  if (!Number.isSafeInteger(memberId) || memberId < 1) {
+    return json({ error: 'Invalid team member account.' }, 400);
+  }
+
+  const client = await database.connect();
+  let transactionStarted = false;
+  try {
+    await client.query('BEGIN');
+    transactionStarted = true;
+    await client.query('SELECT id FROM mills WHERE id = $1 FOR UPDATE', [currentUser.mill_id]);
+    const targetResult = await client.query(
+      'SELECT id, role FROM users WHERE id = $1 AND mill_id = $2 FOR UPDATE',
+      [memberId, currentUser.mill_id]
+    );
+    const target = targetResult.rows[0];
+    if (!target) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
+      return json({ error: 'That team account was not found in your mill.' }, 404);
+    }
+    if (String(target.id) === String(currentUser.id)) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
+      return json({ error: 'You cannot delete the account you are currently using.' }, 400);
+    }
+    if (target.role === 'admin') {
+      const countResult = await client.query(
+        "SELECT COUNT(*) AS count FROM users WHERE mill_id = $1 AND role = 'admin'",
+        [currentUser.mill_id]
+      );
+      if (Number(countResult.rows[0].count) <= 1) {
+        await client.query('ROLLBACK');
+        transactionStarted = false;
+        return json({ error: 'The last administrator account cannot be deleted.' }, 409);
+      }
+    }
+    await client.query('DELETE FROM users WHERE id = $1 AND mill_id = $2', [memberId, currentUser.mill_id]);
+    await client.query('COMMIT');
+    transactionStarted = false;
+    return json({ ok: true });
+  } catch (error) {
+    if (transactionStarted) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        console.error('Team account deletion rollback failed:', rollbackError);
+      }
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 function validMillState(state, revision) {
   if (!state || typeof state !== 'object' || Array.isArray(state) || !Number.isInteger(revision) || revision < 0) {
     return 'Expected a mill state and its current revision.';
@@ -522,6 +583,10 @@ async function handleRequest(request) {
         }))
       });
     }
+    const teamMemberMatch = pathname.match(/^\/api\/auth\/team\/(\d+)$/);
+    if (request.method === 'DELETE' && teamMemberMatch) {
+      return await deleteTeamMember(request, database, teamMemberMatch[1]);
+    }
     if (pathname === '/api/auth/admin/users' && request.method === 'POST') {
       return await createAdmin(request, database);
     }
@@ -541,6 +606,7 @@ async function handleRequest(request) {
     else if (pathname === '/api/auth/login') message = 'Unable to sign in right now.';
     else if (pathname === '/api/auth/admin-password-reset') message = 'Unable to reset the administrator password right now.';
     else if (pathname === '/api/auth/admin/users') message = 'Unable to create the administrator account right now.';
+    else if (pathname.startsWith('/api/auth/team/')) message = 'Unable to delete that team account right now.';
     else if (pathname === '/api/state' && request.method === 'GET') message = 'Unable to read mill data.';
     else if (pathname === '/api/state' && request.method === 'PUT') message = 'Unable to save mill data.';
     return json({ error: message }, 500);

@@ -447,6 +447,57 @@ const server = createServer(async (request, response) => {
     return;
   }
 
+  const teamMemberMatch = url.pathname.match(/^\/api\/auth\/team\/(\d+)$/);
+  if (request.method === 'DELETE' && teamMemberMatch) {
+    const user = getSession(request);
+    if (!user) {
+      sendJson(response, 401, { error: 'Sign in to continue.' });
+      return;
+    }
+    if (user.role !== 'admin') {
+      sendJson(response, 403, { error: 'Only a mill administrator can delete a team account.' });
+      return;
+    }
+    const memberId = Number(teamMemberMatch[1]);
+    if (!Number.isSafeInteger(memberId) || memberId < 1) {
+      sendJson(response, 400, { error: 'Invalid team member account.' });
+      return;
+    }
+
+    database.exec('BEGIN IMMEDIATE');
+    try {
+      const target = database.prepare('SELECT id, role FROM users WHERE id = ? AND mill_id = ?')
+        .get(memberId, user.mill_id);
+      if (!target) {
+        database.exec('ROLLBACK');
+        sendJson(response, 404, { error: 'That team account was not found in your mill.' });
+        return;
+      }
+      if (Number(target.id) === Number(user.id)) {
+        database.exec('ROLLBACK');
+        sendJson(response, 400, { error: 'You cannot delete the account you are currently using.' });
+        return;
+      }
+      if (target.role === 'admin') {
+        const adminCount = database.prepare("SELECT COUNT(*) AS count FROM users WHERE mill_id = ? AND role = 'admin'")
+          .get(user.mill_id).count;
+        if (adminCount <= 1) {
+          database.exec('ROLLBACK');
+          sendJson(response, 409, { error: 'The last administrator account cannot be deleted.' });
+          return;
+        }
+      }
+      database.prepare('DELETE FROM users WHERE id = ? AND mill_id = ?').run(memberId, user.mill_id);
+      database.exec('COMMIT');
+      sendJson(response, 200, { ok: true });
+    } catch (error) {
+      database.exec('ROLLBACK');
+      console.error('Team account deletion failed:', error);
+      sendJson(response, 500, { error: 'Unable to delete that team account right now.' });
+    }
+    return;
+  }
+
   if (request.method === 'POST' && url.pathname === '/api/auth/admin/users') {
     const user = getSession(request);
     if (!user) {
