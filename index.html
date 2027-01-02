@@ -1686,23 +1686,35 @@
     }
 
     async function apiRequest(path, options = {}) {
-      const response = await fetch(path, {
-        ...options,
-        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
-      });
-      if (!response.ok) {
-        let detail = `Request failed (${response.status})`;
-        try {
-          const body = await response.json();
-          if (body.error) detail = body.error;
-        } catch {
-          // Keep the HTTP status message when the server does not return JSON.
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 30000);
+      try {
+        const response = await fetch(path, {
+          ...options,
+          signal: controller.signal,
+          headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
+        });
+        if (!response.ok) {
+          let detail = `Request failed (${response.status})`;
+          try {
+            const body = await response.json();
+            if (body.error) detail = body.error;
+          } catch {
+            // Keep the HTTP status message when the server does not return JSON.
+          }
+          const error = new Error(detail);
+          error.status = response.status;
+          throw error;
         }
-        const error = new Error(detail);
-        error.status = response.status;
+        return await response.json();
+      } catch (error) {
+        if (error.name === 'AbortError') {
+          throw new Error('The server did not respond within 30 seconds. Check your connection and try again.');
+        }
         throw error;
+      } finally {
+        clearTimeout(timeout);
       }
-      return response.json();
     }
 
     function setAuthMessage(message, type = 'error') {
@@ -3279,6 +3291,8 @@
 
     // Initialize on load
     window.addEventListener('DOMContentLoaded', () => {
+      setAuthMode('login');
+      initializeAuth();
       populateVarietyOptions();
       document.addEventListener('click', event => {
         const target = event.target;
@@ -3301,7 +3315,6 @@
       document.getElementById('mill-date').value = today;
       document.getElementById('sale-date').value = today;
       document.getElementById('expense-date').value = today;
-      initializeAuth();
     });
   </script>
   </div>
